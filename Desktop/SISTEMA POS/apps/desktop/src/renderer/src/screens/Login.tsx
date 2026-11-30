@@ -596,7 +596,7 @@ export default function Login() {
         userAgent: navigator.userAgent,
       };
 
-      const { data } = await api.post("/auth/login", { email, password, clientContext });
+      const { data } = await api.post("/auth/login", { email: email.trim().toLowerCase(), password, clientContext });
       await aplicarSesion(data);
     } catch (err: any) {
       const errorMsg = mensajeError(err, "No se pudo iniciar sesión");
@@ -641,14 +641,14 @@ export default function Login() {
       return;
     }
 
-    if (!email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
+    if (!email.trim().match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
       setError("Email inválido");
       return;
     }
 
     setCargando(true);
     try {
-      await api.post("/auth/forgot-password", { email });
+      await api.post("/auth/forgot-password", { email: email.trim().toLowerCase() });
       setForgotPasswordSuccess(true);
       // Limpiar después de 2 segundos
       setTimeout(() => {
@@ -809,6 +809,11 @@ export default function Login() {
                 type="email"
                 className="form-input"
                 placeholder={modo === "login" ? "tu@email.com" : "correo@empresa.com"}
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="email"
+                inputMode="email"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);

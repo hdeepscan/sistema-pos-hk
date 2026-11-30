@@ -12,10 +12,24 @@ function permisosDe(usuario: { rol: keyof typeof PERMISOS_POR_ROL; permisos: str
   return usuario.permisos.length > 0 ? usuario.permisos : PERMISOS_POR_ROL[usuario.rol];
 }
 
+// El correo se compara sin importar mayúsculas ni espacios: en el celular el teclado suele poner
+// la primera letra en mayúscula ("Hnieto@…") o un espacio al final.
+function normalizarEmail(email: unknown): string {
+  return String(email ?? "").trim().toLowerCase();
+}
+
+async function buscarUsuarioPorEmail(email: string, conEmpresa = false) {
+  return prisma.usuario.findFirst({
+    where: { email: { equals: normalizarEmail(email), mode: "insensitive" } },
+    include: conEmpresa ? { empresa: true } : undefined,
+  }) as any;
+}
+
 export async function authRoutes(app: FastifyInstance) {
   app.post("/auth/login", async (request, reply) => {
     try {
-      const parsed = LoginSchema.safeParse(request.body);
+      const cuerpo = (request.body ?? {}) as any;
+      const parsed = LoginSchema.safeParse({ ...cuerpo, email: normalizarEmail(cuerpo.email) });
       if (!parsed.success) {
         return reply.code(400).send({ error: mensajeDeValidacion(parsed.error) });
       }
@@ -43,13 +57,21 @@ export async function authRoutes(app: FastifyInstance) {
         });
       }
 
-      const usuario = await prisma.usuario.findUnique({ where: { email }, include: { empresa: true } });
-      if (!usuario || !usuario.activo || !usuario.empresa.activo) {
-        return reply.code(401).send({ error: "Credenciales invalidas" });
+      const usuario = await buscarUsuarioPorEmail(email, true);
+      if (!usuario) {
+        return reply.code(401).send({ error: "Correo o contraseña incorrectos" });
       }
       const ok = await verifyPassword(password, usuario.passwordHash);
       if (!ok) {
-        return reply.code(401).send({ error: "Credenciales invalidas" });
+        return reply.code(401).send({ error: "Correo o contraseña incorrectos" });
+      }
+      // Con la contraseña correcta sí se dice por qué no puede entrar (antes decía "Credenciales
+      // invalidas" y cambiar la contraseña no lo arreglaba).
+      if (!usuario.activo) {
+        return reply.code(403).send({ error: "Tu usuario está desactivado. Pídele al administrador de tu empresa que lo active en Usuarios." });
+      }
+      if (!usuario.empresa.activo) {
+        return reply.code(403).send({ error: "La cuenta de tu empresa está desactivada. Escríbenos a soporte para reactivarla." });
       }
 
       const token = app.jwt.sign({ usuarioId: usuario.id, empresaId: usuario.empresaId, rol: usuario.rol });
@@ -163,9 +185,9 @@ export async function authRoutes(app: FastifyInstance) {
   // 🔐 POST /auth/forgot-password - Solicitar reset de contraseña
   app.post("/auth/forgot-password", async (request, reply) => {
     try {
-      const { email } = request.body as { email: string };
+      const email = normalizarEmail((request.body as { email?: string })?.email);
 
-      const usuario = await prisma.usuario.findUnique({ where: { email } });
+      const usuario = await buscarUsuarioPorEmail(email);
 
       // Por seguridad, no revelamos si el usuario existe o no
       if (!usuario) {
@@ -175,13 +197,17 @@ export async function authRoutes(app: FastifyInstance) {
         });
       }
 
-      // Generar token aleatorio
-      const resetToken = randomBytes(32).toString("hex");
-      const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
+      // Si ya había un enlace vigente se reutiliza: así sirve cualquiera de los correos que le
+      // lleguen (antes cada solicitud anulaba los enlaces anteriores y salía "token inválido").
+      const vigente =
+        usuario.resetPasswordToken && usuario.resetPasswordExpires && usuario.resetPasswordExpires > new Date()
+          ? usuario.resetPasswordToken
+          : null;
+      const resetToken = vigente ?? randomBytes(32).toString("hex");
+      const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hora desde la última solicitud
 
-      // Guardar token en la BD
       await prisma.usuario.update({
-        where: { email },
+        where: { id: usuario.id },
         data: { resetPasswordToken: resetToken, resetPasswordExpires: resetExpires },
       });
 
@@ -195,7 +221,7 @@ export async function authRoutes(app: FastifyInstance) {
 
         await resend.emails.send({
           from: process.env.EMAIL_FROM || "centrala_correos@centrala.com.co",
-          to: email,
+          to: usuario.email,
           subject: "Recupera tu contraseña en Centrala POS",
           html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -235,13 +261,12 @@ export async function authRoutes(app: FastifyInstance) {
   // 🔐 POST /auth/reset-password - Resetear contraseña con token
   app.post("/auth/reset-password", async (request, reply) => {
     try {
-      const { token, newPassword } = request.body as { token: string; newPassword: string };
+      const cuerpo = request.body as { token?: string; newPassword?: string };
+      const token = String(cuerpo?.token ?? "").trim();
+      const newPassword = String(cuerpo?.newPassword ?? "");
 
-      if (!token || !newPassword || newPassword.length < 6) {
-        return reply.code(400).send({
-          error: "Token y contraseña válidos requeridos",
-        });
-      }
+      if (!token) return reply.code(400).send({ error: "El enlace está incompleto. Ábrelo de nuevo desde el correo." });
+      if (newPassword.length < 8) return reply.code(400).send({ error: "La contraseña debe tener al menos 8 caracteres." });
 
       // Buscar usuario con token válido
       const usuario = await prisma.usuario.findFirst({
@@ -253,7 +278,8 @@ export async function authRoutes(app: FastifyInstance) {
 
       if (!usuario) {
         return reply.code(401).send({
-          error: "Token inválido o expirado",
+          error:
+            "Este enlace ya no sirve (venció o ya se usó). Pide uno nuevo en \"¿Olvidaste tu contraseña?\" y abre el correo más reciente.",
         });
       }
 
