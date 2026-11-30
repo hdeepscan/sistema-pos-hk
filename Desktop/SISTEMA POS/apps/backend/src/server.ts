@@ -202,7 +202,14 @@ try {
 }
 
 const port = Number(process.env.PORT ?? 4000);
-await app.listen({ port, host: "0.0.0.0" });
+// "::" escucha por IPv6 e IPv4 a la vez: la red de Railway puede llegar por cualquiera de las dos.
+// Si la máquina no tiene IPv6, se escucha solo por IPv4.
+try {
+  await app.listen({ port, host: "::" });
+} catch (err: any) {
+  if (err?.code !== "EAFNOSUPPORT" && err?.code !== "EADDRNOTAVAIL") throw err;
+  await app.listen({ port, host: "0.0.0.0" });
+}
 
 initWebSocket(app.server);
 iniciarPollerShopify();
