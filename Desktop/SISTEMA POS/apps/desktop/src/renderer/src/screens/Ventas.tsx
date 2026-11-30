@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSesionStore, usePermiso } from "../lib/store";
 import { useVentaCreada } from "../lib/socket";
@@ -720,182 +721,195 @@ function DetalleVenta({
   }
 
   const hayDevoluciones = venta.items.some((i) => i.cantidadDevuelta > 0);
+  const subtotalItems = venta.items.reduce((acc, i) => acc + i.cantidad * Number(i.precioUnitario), 0);
+  const descuento = Number(venta.descuento ?? 0);
+  const unidades = venta.items.reduce((acc, i) => acc + i.cantidad, 0);
+  const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
+  const NOMBRE_CANAL: Record<string, string> = { POS: "Punto de venta", SHOPIFY: "Shopify", WHATSAPP: "WhatsApp", OTRO: "Otro" };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="card" style={{ width: 480 }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", marginBottom: 4 }}>
-          <h3 style={{ margin: 0 }}>Venta #{venta.consecutivo}</h3>
-          <button className="secondary" type="button" onClick={onClose}>
-            Cerrar
+      <div className="card vd" onClick={(e) => e.stopPropagation()}>
+        {/* Encabezado */}
+        <div className="vd-cabecera">
+          <div>
+            <h3>Venta #{venta.consecutivo}</h3>
+            <p>
+              {new Date(venta.fecha).toLocaleString("es-CO", { dateStyle: "long", timeStyle: "short" })} · {sucursalNombre}
+            </p>
+          </div>
+          <button className="vd-cerrar" type="button" onClick={onClose} aria-label="Cerrar">
+            ×
           </button>
         </div>
-        <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 12px" }}>
-          {new Date(venta.fecha).toLocaleString("es-CO")} · {sucursalNombre}
-          {venta.usuario && <> · Cajero: {venta.usuario.nombre}</>}
-        </p>
 
-        {/* Canal selector */}
-        <div style={{ marginBottom: 12, display: "flex", gap: 8, alignItems: "center" }}>
-          <label style={{ fontSize: 12, minWidth: 60 }}>Canal:</label>
-          <select
-            value={canalEditando}
-            onChange={(e) => setCanalEditando(e.target.value)}
-            style={{ flex: 1, padding: "4px 6px", fontSize: 13 }}
-          >
-            <option value="POS">Punto de venta</option>
-            <option value="SHOPIFY">Shopify</option>
-            <option value="WHATSAPP">WhatsApp</option>
-            <option value="OTRO">Otro</option>
-          </select>
-          {canalEditando !== venta.canal && (
-            <button
-              type="button"
-              onClick={() => onCambiarCanal(venta.id, canalEditando)}
-              style={{ padding: "4px 12px", fontSize: 12 }}
-            >
-              Guardar
-            </button>
-          )}
+        <div className="vd-chips">
+          <span className={`badge ${badgePago[venta.metodoPago] ?? "neutral"}`}>{venta.metodoPago}</span>
+          <span className="badge neutral">{NOMBRE_CANAL[venta.canal] ?? venta.canal}</span>
+          {hayDevoluciones && <span className="badge danger">Con devoluciones</span>}
         </div>
 
-        <table>
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th>Cant.</th>
-              <th>Subtotal</th>
-              {modoDevolucion && <th>Devolver</th>}
-            </tr>
-          </thead>
-          <tbody>
+        <div className="vd-info">
+          <div>
+            <span>Cliente</span>
+            <strong>{venta.cliente?.nombre ?? "Sin cliente (consumidor final)"}</strong>
+          </div>
+          <div>
+            <span>Cajero</span>
+            <strong>{venta.usuario?.nombre ?? "-"}</strong>
+          </div>
+          <div className="vd-total">
+            <span>Total</span>
+            <strong>{pesos(Number(venta.total))}</strong>
+          </div>
+        </div>
+
+        {/* Factura electrónica */}
+        <FacturaElectronicaVenta ventaId={venta.id} refrescar={venta.total} conCliente={!!venta.cliente} />
+
+        {/* Productos */}
+        <div className="vd-seccion">
+          <div className="vd-seccion-titulo">
+            Productos <span>{unidades} unidad(es)</span>
+          </div>
+          <ul className="vd-items">
             {venta.items.map((i) => {
               const disponibles = i.cantidad - i.cantidadDevuelta;
               return (
-                <tr key={i.id}>
-                  <td>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      {i.producto?.imagenUrl ? (
-                        <img src={i.producto.imagenUrl} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover" }} />
-                      ) : (
-                        <div style={{ width: 28, height: 28, borderRadius: 6, background: "#f3f4f6" }} />
-                      )}
-                      <div>
-                        <div>{nombreItem(i)}</div>
-                        <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                          {i.producto ? i.producto.sku : "Venta libre"}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    {i.cantidad}
-                    {i.cantidadDevuelta > 0 && (
-                      <div style={{ fontSize: 11, color: "var(--danger)" }}>{i.cantidadDevuelta} devuelto(s)</div>
-                    )}
-                  </td>
-                  <td>${(i.cantidad * Number(i.precioUnitario)).toLocaleString("es-CO")}</td>
-                  {modoDevolucion && (
-                    <td>
-                      {disponibles > 0 ? (
+                <li key={i.id}>
+                  {i.producto?.imagenUrl ? <img src={i.producto.imagenUrl} alt="" /> : <div className="vd-item-foto">📦</div>}
+                  <div className="vd-item-texto">
+                    <strong>{nombreItem(i)}</strong>
+                    <span>
+                      {i.producto ? i.producto.sku : "Venta libre"} · {i.cantidad} × {pesos(Number(i.precioUnitario))}
+                    </span>
+                    {i.cantidadDevuelta > 0 && <span className="vd-devuelto">{i.cantidadDevuelta} devuelto(s)</span>}
+                  </div>
+                  {modoDevolucion ? (
+                    disponibles > 0 && i.productoId ? (
+                      <label className="vd-devolver">
+                        Devolver
                         <input
                           type="number"
                           min={0}
                           max={disponibles}
                           value={devolver[i.productoId] ?? 0}
-                          onChange={(e) =>
-                            setDevolver((prev) => ({
-                              ...prev,
-                              [i.productoId]: Math.max(0, Math.min(disponibles, Number(e.target.value) || 0)),
-                            }))
-                          }
-                          style={{ width: 60 }}
+                          onChange={(e) => {
+                            const id = i.productoId!;
+                            setDevolver((prev) => ({ ...prev, [id]: Math.max(0, Math.min(disponibles, Number(e.target.value) || 0)) }));
+                          }}
                         />
-                      ) : (
-                        <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Todo devuelto</span>
-                      )}
-                    </td>
+                      </label>
+                    ) : (
+                      <span className="vd-nota">{i.productoId ? "Todo devuelto" : "Venta libre"}</span>
+                    )
+                  ) : (
+                    <strong className="vd-item-total">{pesos(i.cantidad * Number(i.precioUnitario))}</strong>
                   )}
-                </tr>
+                </li>
               );
             })}
-          </tbody>
-        </table>
-
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 14, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
-          <div>
-            <span className={`badge ${badgePago[venta.metodoPago] ?? "neutral"}`}>{venta.metodoPago}</span>
-            {venta.cliente && <span style={{ marginLeft: 8, fontSize: 13 }}>Cliente: {venta.cliente.nombre}</span>}
-            {hayDevoluciones && <span className="badge danger" style={{ marginLeft: 8 }}>Con devoluciones</span>}
+          </ul>
+          <div className="vd-totales">
+            {descuento > 0 && (
+              <>
+                <div>
+                  <span>Subtotal</span>
+                  <span>{pesos(subtotalItems)}</span>
+                </div>
+                <div className="vd-descuento">
+                  <span>Descuento</span>
+                  <span>-{pesos(descuento)}</span>
+                </div>
+              </>
+            )}
+            <div className="vd-total-linea">
+              <span>Total</span>
+              <span>{pesos(Number(venta.total))}</span>
+            </div>
           </div>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>${Number(venta.total).toLocaleString("es-CO")}</div>
+          {venta.observaciones && <p className="vd-nota">📝 {venta.observaciones}</p>}
         </div>
 
-        <FacturaElectronicaVenta ventaId={venta.id} refrescar={venta.total} />
         <EnviarVentaPorChat ventaId={venta.id} />
 
-        {error && <p className="error-text" style={{ marginTop: 10 }}>{error}</p>}
+        {error && <p className="error-text">{error}</p>}
 
-        {modoDevolucion && (
-          <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-            <input
-              placeholder="Motivo de la devolucion (opcional)"
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-              style={{ width: "100%", marginBottom: 8 }}
-            />
+        {modoDevolucion ? (
+          <div className="vd-seccion">
+            <div className="vd-seccion-titulo">Devolución parcial</div>
+            <input placeholder="Motivo de la devolución (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             {totalDevolucion > 0 && (
-              <p style={{ fontSize: 13, marginBottom: 8 }}>
-                Se devolveran <strong>${totalDevolucion.toLocaleString("es-CO")}</strong> y el inventario volvera al stock.
+              <p className="vd-nota">
+                Se devolverán <strong>{pesos(totalDevolucion)}</strong> y el inventario volverá al stock.
               </p>
             )}
-            <div style={{ display: "flex", gap: 8 }}>
+            <div className="vd-acciones">
               <button type="button" disabled={itemsADevolver.length === 0 || procesandoDev} onClick={registrarDevolucion}>
-                {procesandoDev ? "Registrando..." : "Confirmar devolucion"}
+                {procesandoDev ? "Registrando..." : "Confirmar devolución"}
               </button>
-              <button className="secondary" type="button" onClick={() => { setModoDevolucion(false); setDevolver({}); }}>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => {
+                  setModoDevolucion(false);
+                  setDevolver({});
+                }}
+              >
                 Cancelar
               </button>
             </div>
           </div>
-        )}
-
-        {!modoDevolucion && (
-          <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--border)" }}>
-            {!confirmando ? (
-              <div className="toolbar">
-                <button type="button" onClick={() => onReimprimir(venta, sucursalNombre)} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  {Iconos.print} Reimprimir recibo
+        ) : confirmando ? (
+          <div className="vd-seccion vd-peligro">
+            <p>
+              ¿Seguro? Esto anula la venta completa y restaura todo el inventario. Para devolver solo algunos productos, usa
+              "Devolución parcial".
+            </p>
+            <div className="vd-acciones">
+              <button className="danger" type="button" disabled={eliminando} onClick={eliminar}>
+                {eliminando ? "Eliminando..." : "Sí, eliminar"}
+              </button>
+              <button className="secondary" type="button" onClick={() => setConfirmando(false)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="vd-botones">
+              <button type="button" className="secondary" onClick={() => onReimprimir(venta, sucursalNombre)}>
+                {Iconos.print} Reimprimir recibo
+              </button>
+              <button type="button" className="secondary" onClick={() => onImprimirEtiquetas(venta)}>
+                {Iconos.tag} Etiquetas
+              </button>
+              {puedeDevolver && (
+                <button className="secondary" type="button" onClick={() => setModoDevolucion(true)}>
+                  ↩ Devolución parcial
                 </button>
-                <button type="button" onClick={() => onImprimirEtiquetas(venta)} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                  {Iconos.tag} Imprimir etiquetas
-                </button>
-                {puedeDevolver && (
-                  <button className="secondary" type="button" onClick={() => setModoDevolucion(true)}>
-                    Devolucion parcial
+              )}
+            </div>
+            <div className="vd-pie">
+              <label>
+                Canal
+                <select value={canalEditando} onChange={(e) => setCanalEditando(e.target.value)}>
+                  <option value="POS">Punto de venta</option>
+                  <option value="SHOPIFY">Shopify</option>
+                  <option value="WHATSAPP">WhatsApp</option>
+                  <option value="OTRO">Otro</option>
+                </select>
+                {canalEditando !== venta.canal && (
+                  <button type="button" onClick={() => onCambiarCanal(venta.id, canalEditando)}>
+                    Guardar
                   </button>
                 )}
-                <button className="danger" type="button" onClick={() => setConfirmando(true)}>
-                  Eliminar venta
-                </button>
-              </div>
-            ) : (
-              <div>
-                <p style={{ fontSize: 13, marginBottom: 8 }}>
-                  ¿Seguro? Esto anula la venta completa y restaura todo el inventario. Para devolver solo algunos productos, usa
-                  "Devolucion parcial".
-                </p>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button className="danger" type="button" disabled={eliminando} onClick={eliminar}>
-                    {eliminando ? "Eliminando..." : "Si, eliminar"}
-                  </button>
-                  <button className="secondary" type="button" onClick={() => setConfirmando(false)}>
-                    Cancelar
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+              </label>
+              <button className="vd-eliminar" type="button" onClick={() => setConfirmando(true)}>
+                Eliminar venta
+              </button>
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -911,10 +925,12 @@ interface ComprobanteVenta {
   ultimoError: string | null;
 }
 
-// Factura electrónica de la venta: estado, PDF y botón para emitirla si no se pidió al cobrar.
-function FacturaElectronicaVenta({ ventaId, refrescar }: { ventaId: string; refrescar: unknown }) {
+// Factura electrónica de la venta: estado, PDF y botón para facturarla si no se hizo al cobrar.
+function FacturaElectronicaVenta({ ventaId, refrescar, conCliente }: { ventaId: string; refrescar: unknown; conCliente: boolean }) {
+  const navigate = useNavigate();
+  const puedeConfigurar = usePermiso("configuracion.administrar");
   const [comprobantes, setComprobantes] = useState<ComprobanteVenta[] | null>(null);
-  const [estado, setEstado] = useState<{ conectada: boolean; disponibles: number; puedeEmitir: boolean } | null>(null);
+  const [estado, setEstado] = useState<{ conectada: boolean; disponibles: number; puedeEmitir: boolean; activacion?: string } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -946,6 +962,7 @@ function FacturaElectronicaVenta({ ventaId, refrescar }: { ventaId: string; refr
     try {
       await api.post(`/facturacion/ventas/${ventaId}/emitir`);
       cargar();
+      api.get("/facturacion/estado").then(({ data }) => setEstado(data)).catch(() => {});
     } catch (err) {
       setError(mensajeError(err, "No se pudo emitir la factura electrónica"));
     } finally {
@@ -953,59 +970,94 @@ function FacturaElectronicaVenta({ ventaId, refrescar }: { ventaId: string; refr
     }
   }
 
-  if (!comprobantes || (!estado?.conectada && comprobantes.length === 0)) return null;
+  if (!comprobantes || !estado) return <div className="vd-fe vd-fe-cargando">Factura electrónica…</div>;
   const factura = [...comprobantes].reverse().find((c) => c.tipo === "FACTURA");
   const notas = comprobantes.filter((c) => c.tipo === "NOTA_CREDITO");
-  const textoEstado = (c: ComprobanteVenta) =>
-    c.estado === "EMITIDA"
-      ? "emitida"
-      : c.estado === "ERROR"
-        ? "con error"
-        : c.estado === "VALIDANDO"
-          ? "la DIAN la está validando..."
-          : "enviándose a la DIAN...";
+  const enProceso = factura && (factura.estado === "PENDIENTE" || factura.estado === "ENVIANDO" || factura.estado === "VALIDANDO");
+
+  let tono = "neutral";
+  let titulo = "Sin factura electrónica";
+  let detalle = "";
+  let accion: React.ReactNode = null;
+
+  if (factura?.estado === "EMITIDA") {
+    tono = "ok";
+    titulo = `Facturada electrónicamente${factura.numero ? ` · ${factura.numero}` : ""}`;
+    detalle = "Aprobada ante la DIAN. El cliente la recibe en su correo.";
+    accion = factura.urlPdf ? (
+      <a className="vd-fe-boton" href={factura.urlPdf} target="_blank" rel="noreferrer">
+        Ver PDF
+      </a>
+    ) : null;
+  } else if (enProceso) {
+    tono = "proceso";
+    titulo = factura!.estado === "VALIDANDO" ? "La DIAN la está validando…" : "Enviando a la DIAN…";
+    detalle = "Esto tarda unos segundos o minutos. Se actualiza sola.";
+  } else if (factura?.estado === "ERROR") {
+    tono = "error";
+    titulo = "No se pudo facturar";
+    detalle = factura.ultimoError ?? "TFactura rechazó la factura.";
+    accion = estado.puedeEmitir ? (
+      <button type="button" className="vd-fe-boton" disabled={enviando} onClick={() => void emitir()}>
+        {enviando ? "Enviando..." : "Reintentar"}
+      </button>
+    ) : null;
+  } else if (estado.puedeEmitir) {
+    tono = "accion";
+    titulo = "Esta venta no tiene factura electrónica";
+    detalle = conCliente
+      ? `Te quedan ${estado.disponibles} factura(s) en tu paquete.`
+      : `Se facturará a "Consumidor final". Te quedan ${estado.disponibles} factura(s).`;
+    accion = (
+      <button type="button" className="vd-fe-boton principal" disabled={enviando} onClick={() => void emitir()}>
+        {enviando ? "Facturando..." : "🧾 Facturar electrónicamente"}
+      </button>
+    );
+  } else if (estado.conectada) {
+    tono = "aviso";
+    titulo = "Sin facturas en tu paquete";
+    detalle = "Compra un paquete o una recarga para facturar esta venta.";
+    accion = (
+      <button type="button" className="vd-fe-boton" onClick={() => navigate("/facturacion")}>
+        Recargar
+      </button>
+    );
+  } else {
+    tono = "neutral";
+    titulo = "Factura electrónica no activa";
+    detalle = puedeConfigurar
+      ? "Activa la facturación electrónica para facturar tus ventas ante la DIAN."
+      : "El administrador de tu cuenta puede activarla en Factura electrónica.";
+    accion = puedeConfigurar ? (
+      <button type="button" className="vd-fe-boton" onClick={() => navigate("/facturacion")}>
+        Activar
+      </button>
+    ) : null;
+  }
 
   return (
-    <div className="fe-venta">
-      <strong>Factura electrónica:</strong>{" "}
-      {factura ? (
-        <>
-          <span className={`badge ${factura.estado === "EMITIDA" ? "success" : factura.estado === "ERROR" ? "danger" : "warning"}`}>
-            {factura.numero ? `${factura.numero} · ` : ""}
-            {textoEstado(factura)}
+    <div className={`vd-fe vd-fe-${tono}`}>
+      <div className="vd-fe-icono">{tono === "ok" ? "✅" : tono === "error" ? "⚠️" : tono === "proceso" ? "⏳" : "🧾"}</div>
+      <div className="vd-fe-texto">
+        <strong>{titulo}</strong>
+        {detalle && <span>{detalle}</span>}
+        {notas.map((n) => (
+          <span key={n.id} className="vd-fe-nota">
+            Nota crédito {n.numero ?? ""}:{" "}
+            {n.estado === "EMITIDA" ? "emitida" : n.estado === "ERROR" ? `con error (${n.ultimoError ?? ""})` : "en proceso…"}
+            {n.urlPdf && (
+              <>
+                {" · "}
+                <a href={n.urlPdf} target="_blank" rel="noreferrer">
+                  PDF
+                </a>
+              </>
+            )}
           </span>
-          {factura.urlPdf && (
-            <a className="fe-enlace" href={factura.urlPdf} target="_blank" rel="noreferrer">
-              Ver PDF
-            </a>
-          )}
-          {factura.estado === "ERROR" && (
-            <>
-              <span className="fe-error-linea">{factura.ultimoError}</span>
-              <button type="button" className="secondary" disabled={enviando || !estado?.puedeEmitir} onClick={emitir}>
-                {enviando ? "Enviando..." : "Reintentar"}
-              </button>
-            </>
-          )}
-        </>
-      ) : estado?.puedeEmitir ? (
-        <button type="button" className="secondary" disabled={enviando} onClick={emitir}>
-          {enviando ? "Enviando..." : `Emitir factura electrónica (quedan ${estado.disponibles})`}
-        </button>
-      ) : (
-        <span className="fe-nota">sin emitir · no quedan facturas en el paquete</span>
-      )}
-      {notas.map((n) => (
-        <div key={n.id} className="fe-venta-nota">
-          Nota crédito {n.numero ?? ""}: {textoEstado(n)}
-          {n.urlPdf && (
-            <a className="fe-enlace" href={n.urlPdf} target="_blank" rel="noreferrer">
-              Ver PDF
-            </a>
-          )}
-        </div>
-      ))}
-      {error && <p className="error-text" style={{ margin: "6px 0 0" }}>{error}</p>}
+        ))}
+        {error && <span className="vd-fe-error">{error}</span>}
+      </div>
+      {accion}
     </div>
   );
 }

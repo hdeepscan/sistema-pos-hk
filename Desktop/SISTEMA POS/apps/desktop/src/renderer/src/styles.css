@@ -3189,3 +3189,76 @@ label.fe-activar-autoriza input { width: 18px; height: 18px; min-height: 0; marg
 .fe-activar-grid > label, .fe-activar-grid > * { min-width: 0; }
 .fe-activar-grid input, .fe-activar-grid select, .adm-fe-campo input, .adm-fe-campo textarea { width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; }
 .fe-activar, .adm-fe-detalle { box-sizing: border-box; overflow-x: hidden; }
+
+/* ---------- Detalle de venta (cajón "Ver detalle") ---------- */
+.vd { width: 640px; max-width: 96vw; max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; }
+.vd-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.vd-cabecera h3 { margin: 0; font-size: 22px; }
+.vd-cabecera p { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+.vd-cerrar { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; background: var(--surface-secondary); color: var(--text); border: 1px solid var(--border); font-size: 22px; line-height: 1; box-shadow: none; flex: 0 0 auto; }
+.vd-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.vd-info { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface-secondary); border: 1px solid var(--border-light, var(--border)); }
+.vd-info > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vd-info span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.vd-info strong { font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.vd-info .vd-total { text-align: right; }
+.vd-info .vd-total strong { font-size: 24px; }
+/* Factura electrónica */
+.vd-fe { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); }
+.vd-fe-cargando { color: var(--text-muted); font-size: 13px; }
+.vd-fe-icono { font-size: 24px; flex: 0 0 auto; }
+.vd-fe-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.vd-fe-texto strong { font-size: 14px; color: var(--text); }
+.vd-fe-texto span { color: var(--text-muted); }
+.vd-fe-nota { font-size: 12px; }
+.vd-fe-error { color: var(--danger) !important; font-weight: 600; }
+.vd-fe-boton { flex: 0 0 auto; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; background: var(--surface); color: var(--brand); border: 1px solid var(--brand); text-decoration: none; box-shadow: none; min-height: 0; }
+.vd-fe-boton.principal { background: var(--brand); color: #fff; padding: 10px 16px; }
+.vd-fe-ok { background: #f0fdf4; border-color: #bbf7d0; }
+.vd-fe-accion { background: #eff6ff; border-color: #bfdbfe; }
+.vd-fe-proceso, .vd-fe-aviso { background: #fffbeb; border-color: #fde68a; }
+.vd-fe-error { background: #fef2f2; border-color: #fecaca; }
+/* Productos */
+.vd-seccion { display: flex; flex-direction: column; gap: 10px; }
+.vd-seccion-titulo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); display: flex; justify-content: space-between; }
+.vd-seccion-titulo span { font-weight: 500; text-transform: none; letter-spacing: 0; }
+.vd-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.vd-items li { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--border-light, var(--border)); border-radius: 10px; }
+.vd-items img, .vd-item-foto { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; flex: 0 0 46px; background: var(--surface-secondary); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.vd-item-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.vd-item-texto strong { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vd-item-texto span { color: var(--text-muted); font-size: 12px; }
+.vd-item-texto .vd-devuelto { color: var(--danger); font-weight: 600; }
+.vd-item-total { font-size: 14px; white-space: nowrap; }
+label.vd-devolver { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-muted); margin: 0; }
+label.vd-devolver input { width: 72px; height: 34px; min-height: 0; padding: 4px 8px; }
+.vd-totales { display: flex; flex-direction: column; gap: 4px; align-self: flex-end; min-width: 220px; font-size: 13px; }
+.vd-totales > div { display: flex; justify-content: space-between; gap: 16px; }
+.vd-descuento { color: var(--success); }
+.vd-total-linea { font-size: 17px; font-weight: 800; color: var(--text); padding-top: 6px; border-top: 1px solid var(--border); }
+.vd-nota { margin: 0; font-size: 13px; color: var(--text-muted); }
+.vd-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.vd-peligro { padding: 12px; border-radius: 12px; background: #fef2f2; border: 1px solid #fecaca; }
+.vd-peligro p { margin: 0; font-size: 13px; color: #991b1b; }
+.vd-botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.vd-botones button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+.vd-botones svg { width: 16px; height: 16px; }
+.vd-pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--border); }
+.vd-pie label { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-muted); margin: 0; }
+.vd-pie select { height: 34px; min-height: 0; padding: 4px 8px; font-size: 13px; width: auto; }
+.vd-pie label button { padding: 6px 12px; font-size: 12px; min-height: 0; }
+.vd-eliminar { background: transparent; color: var(--danger); border: 1px solid transparent; box-shadow: none; font-size: 13px; font-weight: 600; padding: 6px 10px; min-height: 0; }
+.vd-eliminar:hover { background: #fef2f2; border-color: #fecaca; }
+.vd .fe-venta { margin-top: 0; }
+@media (max-width: 640px) {
+  .vd-info { grid-template-columns: 1fr 1fr; }
+  .vd-info .vd-total { grid-column: 1 / -1; text-align: left; }
+  .vd-fe { flex-wrap: wrap; }
+  .vd-fe-boton { width: 100%; }
+  .vd-totales { align-self: stretch; }
+}
+/* Ventanas anchas: la regla general de .modal-backdrop .card las dejaba en 420px. */
+.modal-backdrop .card.vd { width: 640px; max-width: 96vw; max-height: 92vh; }
+.modal-backdrop .card.fe-activar { width: 720px; max-width: 96vw; max-height: 92vh; }
+.modal-backdrop .card.adm-fe-detalle { width: 760px; max-width: 96vw; max-height: 92vh; }
+.modal-backdrop .card.msj-config { width: 640px; max-width: 94vw; max-height: 90vh; }
