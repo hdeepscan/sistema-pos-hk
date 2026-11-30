@@ -11,6 +11,7 @@ import { LicenseBlockOverlay } from "./components/LicenseBlockOverlay";
 import { ProtectedAdminRoute } from "./components/ProtectedAdminRoute";
 import Login from "./screens/Login";
 import CentralaAdmin from "./screens/CentralaAdmin";
+import AdminFacturacion from "./screens/AdminFacturacion";
 import { ProveedoresAnalytics } from "./screens/ProveedoresAnalytics";
 import SeleccionSucursal from "./screens/SeleccionSucursal";
 import Layout from "./screens/Layout";
@@ -211,6 +212,16 @@ export default function App() {
           element={
             <ProtectedAdminRoute>
               <CentralaAdmin />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/centrala-admin/facturacion"
+          element={
+            <ProtectedAdminRoute>
+              <div style={{ padding: 20, maxWidth: 1200, margin: "0 auto" }}>
+                <AdminFacturacion />
+              </div>
             </ProtectedAdminRoute>
           }
         />

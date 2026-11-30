@@ -2,12 +2,15 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { registrarAuditoria } from "../lib/auditoria.js";
-import { esSuperAdmin } from "../lib/super-admin.js";
+import { CORREO_DUENO, esSuperAdmin } from "../lib/super-admin.js";
+import { enviarCorreo } from "../utils/mailer.js";
 import { wompiService } from "../services/wompiService.js";
 import {
   cifrarCredenciales,
   credencialesDe,
   ErrorTFactura,
+  appGlobal,
+  appGlobalConfigurada,
   probarConexion,
   resumenConfig,
   type CredencialesTFactura,
@@ -22,13 +25,44 @@ import {
   type TipoPaquete,
 } from "../lib/facturacion.js";
 
+// Conexión de una empresa con TFactura (solo el dueño de CENTRALA). Si la aplicación "CENTRALA"
+// de TFactura está configurada en Railway (TFACTURA_APP_*), basta el identificador de la empresa.
 const ConfigSchema = z.object({
-  usuario: z.string().trim().min(1, "Falta el usuario").max(200),
-  password: z.string().min(1, "Falta la contraseña").max(200),
+  usuario: z.string().trim().max(200).optional().default(""),
+  password: z.string().max(200).optional().default(""),
   identificador: z.string().trim().min(1, "Falta el identificador de usuario").max(500),
-  clavePublica: z.string().trim().min(1, "Falta la clave pública").max(500),
+  clavePublica: z.string().trim().max(500).optional().default(""),
   preciosIncluyenIva: z.boolean().optional(),
 });
+
+// Datos legales que llena el cliente para pedir la activación.
+const SolicitudSchema = z.object({
+  tipoPersona: z.number().int().min(1).max(2),
+  razonSocial: z.string().trim().max(200).optional().nullable(),
+  nombreComercial: z.string().trim().max(200).optional().nullable(),
+  tipoDocumento: z.number().int().min(1).max(11),
+  numeroDocumento: z.string().trim().max(30).optional().nullable(),
+  digitoVerificacion: z.string().trim().max(2).optional().nullable(),
+  responsabilidad: z.enum(["13", "15", "23", "47", "99"]).optional().nullable(),
+  direccion: z.string().trim().max(200).optional().nullable(),
+  ciudad: z.string().trim().max(100).optional().nullable(),
+  departamento: z.string().trim().max(100).optional().nullable(),
+  telefono: z.string().trim().max(40).optional().nullable(),
+  emailFacturacion: z.string().trim().max(200).optional().nullable(),
+  representanteNombre: z.string().trim().max(200).optional().nullable(),
+  representanteDocumento: z.string().trim().max(30).optional().nullable(),
+  aceptaAutorizacion: z.boolean().optional(),
+  rut: z.object({ nombre: z.string().max(150), datos: z.string() }).optional().nullable(),
+  enviar: z.boolean().optional(),
+});
+
+const ESTADOS_SOLICITUD = ["BORRADOR", "ENVIADA", "EN_HABILITACION", "LISTA", "RECHAZADA"] as const;
+
+function solicitudDto(s: any) {
+  if (!s) return null;
+  const { rutDatos, ...resto } = s;
+  return { ...resto, tieneRut: !!rutDatos };
+}
 
 function comprobanteDto(c: any) {
   return {
@@ -53,24 +87,38 @@ export async function facturacionRoutes(app: FastifyInstance) {
 
   const puedeConfigurar = (permisos: string[]) => permisos.includes("configuracion.administrar");
 
-  // Contador, paquetes y estado de la conexión. Lo usa también el POS para mostrar la opción.
+  const esDueno = async (usuarioId: string) => {
+    const u = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { email: true } });
+    return !!u && esSuperAdmin(u);
+  };
+
+  // Contador, paquetes y estado de la activación. Lo usa también el POS para mostrar la opción.
   app.get("/facturacion/estado", async (request) => {
     const { empresaId } = request.user;
-    const [saldo, config] = await Promise.all([
+    const [saldo, config, solicitud, dueno] = await Promise.all([
       saldoFacturacion(empresaId),
       prisma.facturacionConfig.findUnique({ where: { empresaId } }),
+      prisma.solicitudFacturacion.findUnique({
+        where: { empresaId },
+        select: { estado: true, notaAdmin: true, enviadaEn: true },
+      }),
+      esDueno(request.user.usuarioId),
     ]);
     const conectada = !!config?.activo;
     return {
       ...saldo,
       conectada,
+      // Si ya está conectada, para el cliente la activación está lista aunque no haya solicitud.
+      activacion: conectada ? "LISTA" : solicitud?.estado ?? "SIN_SOLICITUD",
+      notaActivacion: solicitud?.notaAdmin ?? null,
+      esDueno: dueno,
       config: config
         ? {
             activo: config.activo,
             preciosIncluyenIva: config.preciosIncluyenIva,
             ultimaPrueba: config.ultimaPrueba,
             ultimaPruebaOk: config.ultimaPruebaOk,
-            ultimaPruebaMensaje: config.ultimaPruebaMensaje,
+            ultimaPruebaMensaje: dueno ? config.ultimaPruebaMensaje : null,
           }
         : null,
       puedeEmitir: conectada && saldo.disponibles > 0,
@@ -78,77 +126,242 @@ export async function facturacionRoutes(app: FastifyInstance) {
     };
   });
 
-  // Guardar las 4 claves de la aplicación de TFactura (se guardan cifradas) y probar la conexión.
-  app.put("/facturacion/config", async (request, reply) => {
+  // ---------- Activación (lo hace el cliente: datos legales y autorización) ----------
+
+  app.get("/facturacion/solicitud", async (request, reply) => {
+    if (!puedeConfigurar(request.user.permisos)) return reply.code(403).send({ error: "Solo el administrador de la cuenta" });
+    const s = await prisma.solicitudFacturacion.findUnique({ where: { empresaId: request.user.empresaId } });
+    if (s) return solicitudDto(s);
+    // Primera vez: se precargan los datos que ya hay en CENTRALA.
+    const [empresa, plantilla, usuario] = await Promise.all([
+      prisma.empresa.findUnique({ where: { id: request.user.empresaId }, select: { nombre: true } }),
+      prisma.plantillaRecibo.findFirst({ where: { empresaId: request.user.empresaId } }).catch(() => null),
+      prisma.usuario.findUnique({ where: { id: request.user.usuarioId }, select: { email: true, nombre: true } }),
+    ]);
+    return {
+      estado: "BORRADOR",
+      tipoPersona: 1,
+      tipoDocumento: 6,
+      nombreComercial: empresa?.nombre ?? null,
+      razonSocial: null,
+      direccion: (plantilla as any)?.direccion ?? null,
+      telefono: (plantilla as any)?.telefono ?? null,
+      emailFacturacion: (plantilla as any)?.email ?? usuario?.email ?? null,
+      representanteNombre: usuario?.nombre ?? null,
+      aceptaAutorizacion: false,
+      tieneRut: false,
+    };
+  });
+
+  app.put("/facturacion/solicitud", { bodyLimit: 12 * 1024 * 1024 }, async (request, reply) => {
     const { empresaId, usuarioId } = request.user;
-    if (!puedeConfigurar(request.user.permisos)) {
-      return reply.code(403).send({ error: "No tienes permiso para configurar la facturación" });
+    if (!puedeConfigurar(request.user.permisos)) return reply.code(403).send({ error: "Solo el administrador de la cuenta" });
+    const parsed = SolicitudSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "Datos inválidos" });
+    const { rut, enviar, aceptaAutorizacion, ...datos } = parsed.data;
+
+    const actual = await prisma.solicitudFacturacion.findUnique({ where: { empresaId } });
+    if (actual && (actual.estado === "EN_HABILITACION" || actual.estado === "LISTA")) {
+      return reply.code(409).send({ error: "Tu solicitud ya está en trámite. Si necesitas cambiar algo, escríbenos." });
     }
+
+    let rutDatos: Buffer | undefined;
+    if (rut?.datos) {
+      rutDatos = Buffer.from(rut.datos, "base64");
+      if (rutDatos.length > 8 * 1024 * 1024) return reply.code(400).send({ error: "El RUT pesa más de 8 MB" });
+      if (rutDatos.subarray(0, 4).toString() !== "%PDF") return reply.code(400).send({ error: "El RUT debe ser un archivo PDF" });
+    }
+
+    if (enviar) {
+      const faltan: string[] = [];
+      if (!datos.razonSocial) faltan.push(datos.tipoPersona === 1 ? "razón social" : "nombre completo");
+      if (!datos.numeroDocumento) faltan.push(datos.tipoDocumento === 6 ? "NIT" : "número de documento");
+      if (datos.tipoDocumento === 6 && !datos.digitoVerificacion) faltan.push("dígito de verificación");
+      if (!datos.responsabilidad) faltan.push("régimen / responsabilidad");
+      if (!datos.direccion) faltan.push("dirección");
+      if (!datos.ciudad) faltan.push("ciudad");
+      if (!datos.emailFacturacion || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(datos.emailFacturacion)) faltan.push("correo de facturación");
+      if (!datos.telefono) faltan.push("teléfono");
+      if (datos.tipoPersona === 1 && !datos.representanteNombre) faltan.push("representante legal");
+      if (!rutDatos && !actual?.rutDatos) faltan.push("RUT en PDF");
+      if (!aceptaAutorizacion) faltan.push("aceptar la autorización");
+      if (faltan.length) return reply.code(400).send({ error: `Falta: ${faltan.join(", ")}` });
+    }
+
+    const data = {
+      ...datos,
+      ...(rutDatos ? { rutDatos, rutNombre: rut!.nombre } : {}),
+      aceptaAutorizacion: !!aceptaAutorizacion,
+      ...(aceptaAutorizacion && !actual?.aceptaAutorizacion ? { aceptadoEn: new Date(), aceptadoPorId: usuarioId } : {}),
+      ...(enviar ? { estado: "ENVIADA", enviadaEn: new Date(), notaAdmin: null } : {}),
+    };
+    const guardada = await prisma.solicitudFacturacion.upsert({
+      where: { empresaId },
+      create: { empresaId, ...data },
+      update: data,
+    });
+
+    if (enviar) {
+      registrarAuditoria({
+        empresaId,
+        usuarioId,
+        accion: "FACTURACION_SOLICITUD_ENVIADA",
+        entidad: "SolicitudFacturacion",
+        entidadId: guardada.id,
+        detalle: `${datos.razonSocial} · ${datos.numeroDocumento}`,
+      });
+      // Aviso al dueño de CENTRALA.
+      void (async () => {
+        const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nombre: true } });
+        await enviarCorreo(
+          CORREO_DUENO,
+          `Nueva solicitud de facturación electrónica: ${datos.razonSocial}`,
+          `<p><b>${empresa?.nombre ?? "Una empresa"}</b> pidió activar la facturación electrónica.</p>
+           <p>${datos.razonSocial} · ${datos.tipoDocumento === 6 ? "NIT" : "Doc."} ${datos.numeroDocumento}${datos.digitoVerificacion ? "-" + datos.digitoVerificacion : ""}<br>
+           ${datos.ciudad ?? ""} · ${datos.emailFacturacion ?? ""} · ${datos.telefono ?? ""}</p>
+           <p>Revísala en CENTRALA → Centrala Admin → Facturación electrónica.</p>`
+        );
+      })().catch((err) => console.error("[facturacion] No se pudo avisar por correo de la solicitud:", err));
+    }
+    return solicitudDto(guardada);
+  });
+
+  // ---------- Dueño de CENTRALA: solicitudes y conexión de cada empresa con TFactura ----------
+
+  app.get("/facturacion/admin/solicitudes", async (request, reply) => {
+    if (!(await esDueno(request.user.usuarioId))) return reply.code(403).send({ error: "Solo el dueño de la plataforma" });
+    const [solicitudes, configs, paquetes, emitidas] = await Promise.all([
+      prisma.solicitudFacturacion.findMany({
+        orderBy: { actualizadoEn: "desc" },
+        select: {
+          empresaId: true, estado: true, tipoPersona: true, razonSocial: true, nombreComercial: true, tipoDocumento: true,
+          numeroDocumento: true, digitoVerificacion: true, responsabilidad: true, direccion: true, ciudad: true,
+          departamento: true, telefono: true, emailFacturacion: true, representanteNombre: true,
+          representanteDocumento: true, rutNombre: true, aceptaAutorizacion: true, aceptadoEn: true, enviadaEn: true,
+          notaAdmin: true, actualizadoEn: true,
+        },
+      }),
+      prisma.facturacionConfig.findMany({ select: { empresaId: true, activo: true, ultimaPruebaOk: true, ultimaPruebaMensaje: true } }),
+      prisma.paqueteFacturacion.findMany({ where: { venceEn: { gt: new Date() } } }),
+      prisma.comprobanteElectronico.groupBy({ by: ["empresaId"], where: { estado: "EMITIDA" }, _count: { _all: true } }),
+    ]);
+    const ids = [...new Set([...solicitudes.map((s: any) => s.empresaId), ...configs.map((c) => c.empresaId), ...paquetes.map((p) => p.empresaId)])];
+    const empresas = await prisma.empresa.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true } });
+    return {
+      appGlobal: appGlobalConfigurada(),
+      empresas: ids
+        .map((id) => {
+          const s: any = solicitudes.find((x: any) => x.empresaId === id);
+          const c = configs.find((x) => x.empresaId === id);
+          return {
+            empresaId: id,
+            empresa: empresas.find((e) => e.id === id)?.nombre ?? "(empresa eliminada)",
+            solicitud: s ? { ...s, tieneRut: !!s.rutNombre } : null,
+            conectada: !!c?.activo,
+            conexion: c ? { ok: c.ultimaPruebaOk, mensaje: c.ultimaPruebaMensaje } : null,
+            disponibles: paquetes.filter((p) => p.empresaId === id).reduce((a, p) => a + Math.max(0, p.cantidad - p.usadas), 0),
+            emitidas: emitidas.find((e) => e.empresaId === id)?._count._all ?? 0,
+          };
+        })
+        .sort((a, b) => (a.solicitud?.estado === "ENVIADA" ? -1 : 0) - (b.solicitud?.estado === "ENVIADA" ? -1 : 0)),
+    };
+  });
+
+  // Todas las empresas (para conectar una que no haya enviado solicitud o regalarle facturas).
+  app.get("/facturacion/admin/empresas", async (request, reply) => {
+    if (!(await esDueno(request.user.usuarioId))) return reply.code(403).send({ error: "Solo el dueño de la plataforma" });
+    const { q } = request.query as { q?: string };
+    return prisma.empresa.findMany({
+      where: q ? { nombre: { contains: q, mode: "insensitive" } } : {},
+      select: { id: true, nombre: true },
+      orderBy: { nombre: "asc" },
+      take: 50,
+    });
+  });
+
+  app.get("/facturacion/admin/solicitudes/:empresaId/rut", async (request, reply) => {
+    if (!(await esDueno(request.user.usuarioId))) return reply.code(403).send({ error: "Solo el dueño de la plataforma" });
+    const { empresaId } = request.params as { empresaId: string };
+    const s = await prisma.solicitudFacturacion.findUnique({ where: { empresaId }, select: { rutDatos: true, rutNombre: true } });
+    if (!s?.rutDatos) return reply.code(404).send({ error: "No hay RUT" });
+    reply.header("Content-Type", "application/pdf");
+    reply.header("Content-Disposition", `inline; filename="${(s.rutNombre ?? "RUT.pdf").replace(/[^\w.\- ]/g, "_")}"`);
+    return reply.send(Buffer.from(s.rutDatos));
+  });
+
+  app.patch("/facturacion/admin/solicitudes/:empresaId", async (request, reply) => {
+    if (!(await esDueno(request.user.usuarioId))) return reply.code(403).send({ error: "Solo el dueño de la plataforma" });
+    const { empresaId } = request.params as { empresaId: string };
+    const body = z
+      .object({ estado: z.enum(ESTADOS_SOLICITUD).optional(), notaAdmin: z.string().trim().max(1000).nullable().optional() })
+      .safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: "Datos inválidos" });
+    const r = await prisma.solicitudFacturacion.updateMany({ where: { empresaId }, data: body.data });
+    if (r.count === 0) return reply.code(404).send({ error: "Esa empresa no ha enviado solicitud" });
+    return { ok: true };
+  });
+
+  // Conectar una empresa con su cuenta de TFactura (claves cifradas) y probar la conexión.
+  app.put("/facturacion/admin/empresas/:empresaId/conexion", async (request, reply) => {
+    if (!(await esDueno(request.user.usuarioId))) return reply.code(403).send({ error: "Solo el dueño de la plataforma" });
+    const { empresaId } = request.params as { empresaId: string };
+    const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { id: true } });
+    if (!empresa) return reply.code(404).send({ error: "Empresa no encontrada" });
     const parsed = ConfigSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "Datos inválidos" });
     const { preciosIncluyenIva, ...resto } = parsed.data;
-    const credenciales = resto as CredencialesTFactura;
+    const propias = !!(resto.usuario && resto.password && resto.clavePublica);
+    if (!propias && !appGlobalConfigurada()) {
+      return reply.code(400).send({
+        error: "Escribe las 4 claves de la aplicación de TFactura de esta empresa (la aplicación general de CENTRALA aún no está configurada en Railway).",
+      });
+    }
+    const credenciales: CredencialesTFactura = propias ? (resto as CredencialesTFactura) : { ...appGlobal()!, identificador: resto.identificador };
 
-    let ok = false;
     let mensaje: string;
     try {
       const prueba = await probarConexion(empresaId, credenciales);
-      ok = true;
       mensaje = resumenConfig(prueba.config);
     } catch (err) {
-      mensaje = err instanceof Error ? err.message : String(err);
       if (!(err instanceof ErrorTFactura)) console.error("[facturacion] Error probando la conexión:", err);
+      return reply.code(400).send({ error: `No se pudo conectar con TFactura: ${err instanceof Error ? err.message : String(err)}` });
     }
-    if (!ok) return reply.code(400).send({ error: `No se pudo conectar con TFactura: ${mensaje}` });
 
+    // Con la aplicación general solo se guarda el identificador de la empresa.
+    const cifradas = propias
+      ? cifrarCredenciales(credenciales)
+      : { ...cifrarCredenciales({ usuario: "", password: "", clavePublica: "", identificador: resto.identificador }), usuarioCifrado: "", passwordCifrado: "", clavePublicaCifrada: "" };
     const datos = {
-      ...cifrarCredenciales(credenciales),
+      ...cifradas,
       activo: true,
       ...(preciosIncluyenIva !== undefined ? { preciosIncluyenIva } : {}),
       ultimaPrueba: new Date(),
       ultimaPruebaOk: true,
       ultimaPruebaMensaje: mensaje,
     };
-    await prisma.facturacionConfig.upsert({
-      where: { empresaId },
-      create: { empresaId, ...datos },
-      update: datos,
-    });
+    await prisma.facturacionConfig.upsert({ where: { empresaId }, create: { empresaId, ...datos }, update: datos });
+    await prisma.solicitudFacturacion.updateMany({ where: { empresaId }, data: { estado: "LISTA" } });
     registrarAuditoria({
       empresaId,
-      usuarioId,
+      usuarioId: request.user.usuarioId,
       accion: "FACTURACION_CONECTADA",
       entidad: "FacturacionConfig",
       entidadId: empresaId,
-      detalle: "Cuenta de TFactura conectada",
+      detalle: "Cuenta de TFactura conectada por el dueño de CENTRALA",
     });
     return { ok: true, mensaje };
   });
 
-  app.patch("/facturacion/config", async (request, reply) => {
-    const { empresaId } = request.user;
-    if (!puedeConfigurar(request.user.permisos)) {
-      return reply.code(403).send({ error: "No tienes permiso para configurar la facturación" });
-    }
-    const body = z
-      .object({ activo: z.boolean().optional(), preciosIncluyenIva: z.boolean().optional() })
-      .safeParse(request.body);
-    if (!body.success) return reply.code(400).send({ error: "Datos inválidos" });
-    const r = await prisma.facturacionConfig.updateMany({ where: { empresaId }, data: body.data });
-    if (r.count === 0) return reply.code(404).send({ error: "Primero conecta tu cuenta de TFactura" });
-    return { ok: true };
-  });
-
-  app.post("/facturacion/probar", async (request, reply) => {
-    const { empresaId } = request.user;
+  app.post("/facturacion/admin/empresas/:empresaId/probar", async (request, reply) => {
+    if (!(await esDueno(request.user.usuarioId))) return reply.code(403).send({ error: "Solo el dueño de la plataforma" });
+    const { empresaId } = request.params as { empresaId: string };
     const credenciales = await credencialesDe(empresaId);
-    if (!credenciales) return reply.code(404).send({ error: "Primero conecta tu cuenta de TFactura" });
+    if (!credenciales) return reply.code(404).send({ error: "Esa empresa no está conectada" });
     let ok = false;
     let mensaje: string;
     try {
-      const prueba = await probarConexion(empresaId, credenciales);
+      mensaje = resumenConfig((await probarConexion(empresaId, credenciales)).config);
       ok = true;
-      mensaje = resumenConfig(prueba.config);
     } catch (err) {
       mensaje = err instanceof Error ? err.message : String(err);
     }
@@ -157,6 +370,14 @@ export async function facturacionRoutes(app: FastifyInstance) {
       data: { ultimaPrueba: new Date(), ultimaPruebaOk: ok, ultimaPruebaMensaje: mensaje },
     });
     return { ok, mensaje };
+  });
+
+  app.delete("/facturacion/admin/empresas/:empresaId/conexion", async (request, reply) => {
+    if (!(await esDueno(request.user.usuarioId))) return reply.code(403).send({ error: "Solo el dueño de la plataforma" });
+    const { empresaId } = request.params as { empresaId: string };
+    await prisma.facturacionConfig.updateMany({ where: { empresaId }, data: { activo: false } });
+    await prisma.solicitudFacturacion.updateMany({ where: { empresaId, estado: "LISTA" }, data: { estado: "EN_HABILITACION" } });
+    return { ok: true };
   });
 
   // Comprar un paquete: crea el pago en Wompi. Al aprobarse, el webhook carga las facturas.
@@ -168,6 +389,10 @@ export async function facturacionRoutes(app: FastifyInstance) {
     const { paquete } = (request.body ?? {}) as { paquete?: string };
     if (!paquete || !(paquete in PAQUETES)) return reply.code(400).send({ error: "Paquete inválido" });
     const def = PAQUETES[paquete as TipoPaquete];
+    const conexion = await prisma.facturacionConfig.findUnique({ where: { empresaId }, select: { activo: true } });
+    if (!conexion?.activo) {
+      return reply.code(409).send({ error: "Podrás comprar tu paquete cuando tu facturación electrónica esté activa." });
+    }
 
     const usuario = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { email: true, nombre: true } });
     const referenciaPago = `FE-${paquete}-${empresaId.slice(0, 8)}-${Date.now()}`.toUpperCase();

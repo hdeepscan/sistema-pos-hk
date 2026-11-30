@@ -40,13 +40,32 @@ export function cifrarCredenciales(c: CredencialesTFactura) {
   };
 }
 
+// Aplicación "CENTRALA" en TFactura, compartida por todas las empresas (si TFactura lo permite):
+// sus 3 claves van en Railway y de cada empresa solo se guarda su identificador de usuario.
+export function appGlobal(): Omit<CredencialesTFactura, "identificador"> | null {
+  const usuario = process.env.TFACTURA_APP_USERNAME?.trim();
+  const password = process.env.TFACTURA_APP_PASSWORD?.trim();
+  const clavePublica = process.env.TFACTURA_APP_PUBLIC_KEY?.trim();
+  return usuario && password && clavePublica ? { usuario, password, clavePublica } : null;
+}
+
+export function appGlobalConfigurada(): boolean {
+  return appGlobal() !== null;
+}
+
 export async function credencialesDe(empresaId: string): Promise<CredencialesTFactura | null> {
   const config = await prisma.facturacionConfig.findUnique({ where: { empresaId } });
   if (!config || !config.activo) return null;
+  const identificador = descifrar(config.identificadorCifrado);
+  // Sin claves propias: se usa la aplicación general de CENTRALA.
+  if (!config.usuarioCifrado || !config.passwordCifrado || !config.clavePublicaCifrada) {
+    const global = appGlobal();
+    return global ? { ...global, identificador } : null;
+  }
   return {
     usuario: descifrar(config.usuarioCifrado),
     password: descifrar(config.passwordCifrado),
-    identificador: descifrar(config.identificadorCifrado),
+    identificador,
     clavePublica: descifrar(config.clavePublicaCifrada),
   };
 }

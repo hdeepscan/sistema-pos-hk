@@ -26,7 +26,7 @@ if (RESEND_API_KEY) {
 /**
  * Enviar correo usando Resend o SMTP (fallback)
  */
-async function enviarCorreo(destinatario: string, asunto: string, html: string): Promise<void> {
+export async function enviarCorreo(destinatario: string, asunto: string, html: string): Promise<void> {
   console.log(`\n[MAILER DEBUG] Intentando enviar email...`);
   console.log(`  → Destinatario: ${destinatario}`);
   console.log(`  → Asunto: ${asunto}`);

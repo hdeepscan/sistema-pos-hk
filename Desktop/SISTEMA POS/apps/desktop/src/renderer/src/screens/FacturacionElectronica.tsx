@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { usePermiso } from "../lib/store";
 import { mensajeError } from "../lib/errores";
+import { ActivarFacturacion } from "../components/facturacion/ActivarFacturacion";
 
 interface Paquete {
   id: string;
@@ -23,6 +24,9 @@ export interface EstadoFacturacion {
   proximoVencimiento: string | null;
   paquetes: Paquete[];
   conectada: boolean;
+  activacion: "SIN_SOLICITUD" | "BORRADOR" | "ENVIADA" | "EN_HABILITACION" | "LISTA" | "RECHAZADA";
+  notaActivacion: string | null;
+  esDueno: boolean;
   puedeEmitir: boolean;
   config: {
     activo: boolean;
@@ -78,7 +82,7 @@ export default function FacturacionElectronica() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [comprando, setComprando] = useState<string | null>(null);
-  const [mostrarConexion, setMostrarConexion] = useState(false);
+  const [mostrarActivacion, setMostrarActivacion] = useState(false);
   const [reintentando, setReintentando] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
@@ -208,27 +212,30 @@ export default function FacturacionElectronica() {
           <span className="fe-contador-detalle">Usadas este mes: {usadasMes}</span>
         </div>
         <div className="card fe-conexion">
-          <h4>Cuenta de TFactura</h4>
-          {estado.conectada ? (
-            <>
-              <span className="badge success">Conectada</span>
-              {estado.config?.ultimaPrueba && (
-                <p className="fe-nota">
-                  Última revisión: {fecha(estado.config.ultimaPrueba)} —{" "}
-                  {estado.config.ultimaPruebaOk ? "todo bien" : estado.config.ultimaPruebaMensaje}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <span className="badge neutral">Sin conectar</span>
-              <p className="fe-nota">Para emitir facturas necesitas conectar la cuenta de TFactura de tu negocio (una sola vez).</p>
-            </>
+          <h4>Activación</h4>
+          <PasosActivacion estado={estado.activacion} />
+          <p className="fe-nota">{TEXTO_ACTIVACION[estado.activacion]}</p>
+          {estado.notaActivacion && estado.activacion !== "LISTA" && (
+            <p className="fe-nota-admin">💬 {estado.notaActivacion}</p>
           )}
-          {puedeConfigurar && (
-            <button type="button" className={estado.conectada ? "secondary" : ""} onClick={() => setMostrarConexion(true)}>
-              {estado.conectada ? "Cambiar datos de conexión" : "Conectar TFactura"}
+          {puedeConfigurar && estado.activacion !== "LISTA" && estado.activacion !== "EN_HABILITACION" && (
+            <button type="button" onClick={() => setMostrarActivacion(true)}>
+              {estado.activacion === "SIN_SOLICITUD"
+                ? "Activar facturación electrónica"
+                : estado.activacion === "ENVIADA"
+                  ? "Ver o corregir mis datos"
+                  : estado.activacion === "RECHAZADA"
+                    ? "Corregir y volver a enviar"
+                    : "Continuar solicitud"}
             </button>
+          )}
+          {!puedeConfigurar && estado.activacion !== "LISTA" && (
+            <p className="fe-nota">El administrador de tu cuenta es quien solicita la activación.</p>
+          )}
+          {estado.esDueno && (
+            <a className="fe-enlace" href="#/centrala-admin/facturacion">
+              Administrar la facturación de todas las empresas →
+            </a>
           )}
         </div>
       </div>
@@ -257,7 +264,9 @@ export default function FacturacionElectronica() {
               <li>Lo que sobre se puede usar 1 mes más</li>
               <li>Se envían por correo al cliente</li>
             </ul>
-            {puedeConfigurar ? (
+            {puedeConfigurar && !estado.conectada ? (
+              <span className="fe-nota">Disponible cuando tu facturación electrónica esté activa.</span>
+            ) : puedeConfigurar ? (
               <button type="button" disabled={comprando !== null} onClick={() => comprar(p.tipo)}>
                 {comprando === p.tipo ? "Abriendo Wompi..." : "Comprar con Wompi"}
               </button>
@@ -275,7 +284,7 @@ export default function FacturacionElectronica() {
               <li>Se suman a tu saldo de inmediato</li>
               <li>Vencen junto con tu paquete del mes</li>
             </ul>
-            {puedeConfigurar && (
+            {puedeConfigurar && estado.conectada && (
               <button type="button" className="secondary" disabled={comprando !== null} onClick={() => comprar(recarga.tipo)}>
                 {comprando === recarga.tipo ? "Abriendo Wompi..." : "Recargar"}
               </button>
@@ -378,14 +387,12 @@ export default function FacturacionElectronica() {
         )}
       </div>
 
-      {mostrarConexion && (
-        <ConexionTFactura
-          conectada={estado.conectada}
-          preciosIncluyenIva={estado.config?.preciosIncluyenIva ?? true}
-          onCerrar={() => setMostrarConexion(false)}
-          onGuardado={() => {
-            setMostrarConexion(false);
-            setAviso("¡Listo! Tu cuenta de TFactura quedó conectada.");
+      {mostrarActivacion && (
+        <ActivarFacturacion
+          onCerrar={() => setMostrarActivacion(false)}
+          onEnviada={() => {
+            setMostrarActivacion(false);
+            setAviso("¡Solicitud enviada! Te avisamos aquí mismo cuando tu facturación electrónica esté activa.");
             void cargar();
           }}
         />
@@ -394,85 +401,28 @@ export default function FacturacionElectronica() {
   );
 }
 
-function ConexionTFactura({
-  conectada,
-  preciosIncluyenIva,
-  onCerrar,
-  onGuardado,
-}: {
-  conectada: boolean;
-  preciosIncluyenIva: boolean;
-  onCerrar: () => void;
-  onGuardado: () => void;
-}) {
-  const [form, setForm] = useState({ usuario: "", password: "", identificador: "", clavePublica: "", preciosIncluyenIva });
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+const TEXTO_ACTIVACION: Record<EstadoFacturacion["activacion"], string> = {
+  SIN_SOLICITUD:
+    "Para facturar ante la DIAN, llena los datos legales de tu negocio y sube tu RUT. Nosotros hacemos el trámite con nuestro proveedor tecnológico (TFactura / CADENA).",
+  BORRADOR: "Tienes una solicitud sin enviar. Complétala y envíala para empezar el trámite.",
+  ENVIADA: "Recibimos tu solicitud. Estamos revisando tus datos para iniciar la habilitación.",
+  EN_HABILITACION:
+    "Estamos habilitando tu negocio como facturador electrónico ante la DIAN. Puede que te contactemos para completar un paso.",
+  LISTA: "Tu facturación electrónica está activa. Compra tu paquete y factura desde el punto de venta.",
+  RECHAZADA: "Hay algo por corregir en tu solicitud. Revisa el mensaje y vuelve a enviarla.",
+};
 
-  async function guardar(e: React.FormEvent) {
-    e.preventDefault();
-    setGuardando(true);
-    setError(null);
-    try {
-      await api.put("/facturacion/config", form);
-      onGuardado();
-    } catch (err) {
-      setError(mensajeError(err, "No se pudo conectar con TFactura"));
-    } finally {
-      setGuardando(false);
-    }
-  }
-
-  const campo = (k: "usuario" | "password" | "identificador" | "clavePublica", etiqueta: string, tipo = "text") => (
-    <label>
-      {etiqueta}
-      <input
-        type={tipo}
-        value={form[k]}
-        onChange={(e) => setForm({ ...form, [k]: e.target.value })}
-        required
-        autoComplete="off"
-        spellCheck={false}
-      />
-    </label>
-  );
-
+function PasosActivacion({ estado }: { estado: EstadoFacturacion["activacion"] }) {
+  const paso = estado === "LISTA" ? 4 : estado === "EN_HABILITACION" ? 2 : estado === "ENVIADA" ? 1 : 0;
+  const pasos = ["Solicitud", "Revisión", "Habilitación DIAN", "Activa"];
   return (
-    <div className="modal-backdrop">
-      <div className="card" style={{ width: 520, maxWidth: "94vw", maxHeight: "92vh", overflowY: "auto" }}>
-        <h4 style={{ marginTop: 0 }}>{conectada ? "Cambiar conexión con TFactura" : "Conectar TFactura"}</h4>
-        <ol className="fe-pasos">
-          <li>Entra a tu cuenta de TFactura.</li>
-          <li>
-            Ve a <b>Configuración → Aplicaciones</b> y crea una aplicación llamada "CENTRALA".
-          </li>
-          <li>Copia aquí los 4 datos que te muestra. Se guardan cifrados: nadie más los puede ver.</li>
-        </ol>
-        <form className="grid-form" onSubmit={guardar}>
-          {campo("usuario", "Usuario / Username")}
-          {campo("password", "Contraseña / Password", "password")}
-          {campo("identificador", "Identificador de usuario / User identifier")}
-          {campo("clavePublica", "Clave pública / Public key")}
-          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <input
-              type="checkbox"
-              checked={form.preciosIncluyenIva}
-              onChange={(e) => setForm({ ...form, preciosIncluyenIva: e.target.checked })}
-              style={{ width: "auto" }}
-            />
-            Mis precios ya incluyen IVA (lo normal)
-          </label>
-          {error && <span className="error-text">{error}</span>}
-          <div className="toolbar" style={{ justifyContent: "flex-end" }}>
-            <button type="button" className="secondary" onClick={onCerrar}>
-              Cancelar
-            </button>
-            <button type="submit" disabled={guardando}>
-              {guardando ? "Probando conexión..." : "Conectar y probar"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <ol className={`fe-pasos-activacion${estado === "RECHAZADA" ? " rechazada" : ""}`}>
+      {pasos.map((p, i) => (
+        <li key={p} className={i < paso ? "hecho" : i === paso ? "actual" : ""}>
+          <span>{i < paso ? "✓" : i + 1}</span>
+          {p}
+        </li>
+      ))}
+    </ol>
   );
 }

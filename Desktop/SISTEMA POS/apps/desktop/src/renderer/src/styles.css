@@ -3144,3 +3144,48 @@ label.msj-interruptor input { width: 18px; height: 18px; min-height: 0; margin: 
   .msj-redactor .msj-herramientas { flex-basis: 100%; }
   .msj-redactor .msj-escribir textarea { flex: 1 1 0; min-width: 0; }
 }
+
+/* Facturación electrónica: activación (cliente) y panel del dueño */
+.fe-pasos-activacion { list-style: none; margin: 4px 0 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.fe-pasos-activacion li { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+.fe-pasos-activacion li span { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; background: var(--surface-secondary); border: 1px solid var(--border); }
+.fe-pasos-activacion li + li::before { content: ""; width: 14px; height: 1px; background: var(--border); }
+.fe-pasos-activacion li.hecho span { background: var(--success); border-color: var(--success); color: #fff; }
+.fe-pasos-activacion li.actual { color: var(--text); font-weight: 700; }
+.fe-pasos-activacion li.actual span { background: var(--brand); border-color: var(--brand); color: #fff; }
+.fe-pasos-activacion.rechazada li.actual span { background: var(--danger); border-color: var(--danger); }
+.fe-nota-admin { margin: 0; padding: 8px 10px; border-radius: 8px; background: #eff6ff; color: #1e3a8a; font-size: 13px; }
+.fe-activar { width: 720px; max-width: 96vw; max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.fe-activar-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.fe-activar-cabecera h4 { margin: 0; }
+.fe-activar-seccion h5 { margin: 4px 0 8px; font-size: 14px; }
+.fe-activar-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fe-activar-grid label, .adm-fe-campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: none; letter-spacing: 0; }
+.fe-activar-ancho { grid-column: 1 / -1; }
+.fe-activar-archivo { display: block; position: relative; padding: 14px; border: 2px dashed var(--border); border-radius: 10px; text-align: center; font-size: 13px; cursor: pointer; color: var(--text); }
+.fe-activar-archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+label.fe-activar-autoriza { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; font-size: 12.5px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text); padding: 10px; border-radius: 10px; background: var(--surface-secondary); }
+label.fe-activar-autoriza input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; flex: 0 0 auto; }
+.fe-activar-acciones { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) { .fe-activar-grid { grid-template-columns: 1fr; } }
+.adm-fe { display: flex; flex-direction: column; gap: 14px; }
+.adm-fe-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.adm-fe-buscar { position: relative; width: 380px; max-width: 100%; }
+.adm-fe-buscar input { width: 100%; }
+.adm-fe-resultados { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; background: var(--card-bg, #fff); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); padding: 4px; }
+.adm-fe-resultados button { display: block; width: 100%; text-align: left; background: transparent; color: var(--text); border: 0; box-shadow: none; padding: 8px 10px; min-height: 0; font-weight: 500; }
+.adm-fe-resultados button:hover { background: var(--surface-secondary); }
+.adm-fe-detalle { width: 760px; max-width: 96vw; max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.adm-fe-detalle section { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.adm-fe-detalle h5 { margin: 0; font-size: 14px; }
+.adm-fe-datos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 16px; }
+.adm-fe-dato { display: flex; flex-direction: column; font-size: 13px; }
+.adm-fe-dato span { font-size: 11px; color: var(--text-muted); }
+.adm-fe-claves { display: flex; flex-direction: column; gap: 8px; }
+.adm-fe-claves details { display: flex; flex-direction: column; gap: 8px; }
+.adm-fe-claves summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--brand); margin-bottom: 6px; }
+.adm-fe-claves details[open] .adm-fe-campo { margin-bottom: 8px; }
+@media (max-width: 640px) { .adm-fe-datos { grid-template-columns: 1fr; } }
+.fe-activar-grid > label, .fe-activar-grid > * { min-width: 0; }
+.fe-activar-grid input, .fe-activar-grid select, .adm-fe-campo input, .adm-fe-campo textarea { width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; }
+.fe-activar, .adm-fe-detalle { box-sizing: border-box; overflow-x: hidden; }

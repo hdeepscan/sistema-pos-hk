@@ -1024,6 +1024,9 @@ export default function CentralaAdmin() {
             >
               ➕ Crear Cliente
             </button>
+            <button className="btn-secondary" onClick={() => navigate("/centrala-admin/facturacion")}>
+              🧾 Facturación electrónica
+            </button>
             <button
               className="btn-secondary"
               onClick={() => {

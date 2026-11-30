@@ -1519,3 +1519,37 @@ model AutomatizacionMensajeria {
 
   @@map("automatizaciones_mensajeria")
 }
+
+// Solicitud de una empresa para activar la facturación electrónica. El cliente llena sus datos
+// legales y autoriza; el dueño de CENTRALA tramita la cuenta con TFactura y la habilitación DIAN.
+model SolicitudFacturacion {
+  id                     String    @id @default(uuid())
+  empresaId              String    @unique
+  estado                 String    @default("BORRADOR") // BORRADOR | ENVIADA | EN_HABILITACION | LISTA | RECHAZADA
+  tipoPersona            Int       @default(1) // 1 jurídica, 2 natural
+  razonSocial            String?
+  nombreComercial        String?
+  tipoDocumento          Int       @default(6) // 6 NIT, 3 cédula
+  numeroDocumento        String?
+  digitoVerificacion     String?
+  responsabilidad        String? // 13, 15, 23, 47, 99 (régimen / responsabilidad fiscal)
+  direccion              String?
+  ciudad                 String?
+  departamento           String?
+  telefono               String?
+  emailFacturacion       String?
+  representanteNombre    String?
+  representanteDocumento String?
+  rutNombre              String?
+  rutDatos               Bytes?
+  aceptaAutorizacion     Boolean   @default(false)
+  aceptadoEn             DateTime?
+  aceptadoPorId          String?
+  enviadaEn              DateTime?
+  notaAdmin              String? // mensaje del dueño de CENTRALA para el cliente
+  creadoEn               DateTime  @default(now())
+  actualizadoEn          DateTime  @updatedAt
+
+  @@index([estado])
+  @@map("solicitudes_facturacion")
+}
