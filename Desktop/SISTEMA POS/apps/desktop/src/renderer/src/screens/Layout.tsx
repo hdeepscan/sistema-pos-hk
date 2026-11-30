@@ -43,6 +43,9 @@ import {
   Menu,
   X,
   Monitor,
+  Briefcase,
+  ChevronDown,
+  Users as UsersIcon,
 } from "lucide-react";
 
 const INTERVALO_CREDITOS_MS = 5 * 60 * 1000;
@@ -66,6 +69,12 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
   const puedeVerContabilidad = usePermiso("contabilidad.ver");
   const puedeAtenderMensajes = usePermiso("mensajes.atender");
   const puedeVerVentasFE = usePermiso("ventas.ver");
+  const puedeNomina = usePermiso("nomina.administrar");
+  // El grupo Administración queda abierto si se está en una de sus pantallas.
+  const rutaActual = typeof window !== "undefined" ? window.location.hash : "";
+  const [adminAbierto, setAdminAbierto] = useState(() =>
+    /#\/(administracion|nomina|gastos|contabilidad|cuentas-bancarias)/.test(rutaActual)
+  );
   const [mensajesNoLeidos, setMensajesNoLeidos] = useState(0);
   const sucursalActiva = sucursales.find((s) => s.id === sucursalActivaId);
   const [alertas, setAlertas] = useState<(PedidoShopifyEvent & { toastId: string })[]>([]);
@@ -79,6 +88,9 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
   const [diasRestantes, setDiasRestantes] = useState<number | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  useEffect(() => {
+    if (/^\/(administracion|nomina|gastos|contabilidad|cuentas-bancarias)/.test(location.pathname)) setAdminAbierto(true);
+  }, [location.pathname]);
   // Celular: el mismo menú lateral se abre como cajón desde la izquierda.
   const [menuAbierto, setMenuAbierto] = useState(false);
 
@@ -400,16 +412,6 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
           <Truck size={20} className="flex-shrink-0" />
           <span>Proveedores</span>
         </NavLink>
-        {puedeAdministrarGastos && (
-          <NavLink to="/gastos" data-module="gastos" className="flex items-center gap-3">
-            <TrendingDown size={20} className="flex-shrink-0" />
-            <span>Gastos</span>
-          </NavLink>
-        )}
-        <NavLink to="/cuentas-bancarias" data-module="cuentas" className="flex items-center gap-3">
-          <Landmark size={20} className="flex-shrink-0" />
-          <span>Cuentas bancarias</span>
-        </NavLink>
         <NavLink to="/calendario" data-module="calendario" className="flex items-center gap-3">
           <Calendar size={20} className="flex-shrink-0" />
           <div style={{ display: "flex", alignItems: "center", gap: 6, flex: 1 }}>
@@ -417,6 +419,43 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
             {eventosHoy > 0 && <span className="badge warning" style={{ marginLeft: "auto" }}>{eventosHoy}</span>}
           </div>
         </NavLink>
+        {/* Administración: módulo con sus propios módulos (nómina, gastos, contabilidad, bancos) */}
+        <div className={`sidebar-grupo${adminAbierto ? " abierto" : ""}`}>
+          <button type="button" className="sidebar-grupo-boton" onClick={() => setAdminAbierto((v) => !v)} aria-expanded={adminAbierto}>
+            <Briefcase size={20} className="flex-shrink-0" />
+            <span>Administración</span>
+            <ChevronDown size={16} className="sidebar-grupo-flecha" />
+          </button>
+          {adminAbierto && (
+            <div className="sidebar-grupo-items">
+              <NavLink to="/administracion" end className="flex items-center gap-3">
+                <span>Inicio</span>
+              </NavLink>
+              {puedeNomina && (
+                <NavLink to="/nomina" data-module="nomina" className="flex items-center gap-3">
+                  <UsersIcon size={18} className="flex-shrink-0" />
+                  <span>Nómina</span>
+                </NavLink>
+              )}
+              {puedeAdministrarGastos && (
+                <NavLink to="/gastos" data-module="gastos" className="flex items-center gap-3">
+                  <TrendingDown size={18} className="flex-shrink-0" />
+                  <span>Gastos y costos</span>
+                </NavLink>
+              )}
+              {puedeVerContabilidad && (
+                <NavLink to="/contabilidad" className="flex items-center gap-3">
+                  <BookOpen size={18} className="flex-shrink-0" />
+                  <span>Contabilidad</span>
+                </NavLink>
+              )}
+              <NavLink to="/cuentas-bancarias" data-module="cuentas" className="flex items-center gap-3">
+                <Landmark size={18} className="flex-shrink-0" />
+                <span>Cuentas bancarias</span>
+              </NavLink>
+            </div>
+          )}
+        </div>
         {puedeVerReportes && (
           <NavLink to="/reportes" data-module="reportes" className="flex items-center gap-3">
             <BarChart3 size={20} className="flex-shrink-0" />
@@ -472,15 +511,6 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
           <span>Meta Ads</span>
         </NavLink>
 
-        {puedeVerContabilidad && (
-          <>
-            <div className="sidebar-section-label">Contabilidad</div>
-            <NavLink to="/contabilidad" className="flex items-center gap-3">
-              <BookOpen size={20} className="flex-shrink-0" />
-              <span>Contabilidad</span>
-            </NavLink>
-          </>
-        )}
 
         <div style={{ flex: 1 }} />
 

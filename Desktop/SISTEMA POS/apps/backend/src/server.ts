@@ -43,6 +43,7 @@ import { webhooksMetaRoutes } from "./routes/webhooks-meta.js";
 import adminRoutes from "./routes/admin.js";
 import { iniciarPollerShopify } from "./lib/poller.js";
 import { facturacionRoutes } from "./routes/facturacion.js";
+import { nominaRoutes } from "./routes/nomina.js";
 import { iniciarFacturacionElectronica } from "./lib/facturacion.js";
 import { iniciarBackupAutomatico } from "./lib/auto-backup.js";
 import { iniciarShopifyQueueWorker } from "./lib/shopify-queue-worker.js";
@@ -86,6 +87,7 @@ await app.register(mensajeriaRoutes);
 await app.register(mensajeriaCallbackRoutes);
 await app.register(webhooksMetaRoutes);
 await app.register(facturacionRoutes);
+await app.register(nominaRoutes);
 await app.register(adminRoutes, { prefix: "/admin" });
 
 app.get("/health", async () => ({ ok: true }));

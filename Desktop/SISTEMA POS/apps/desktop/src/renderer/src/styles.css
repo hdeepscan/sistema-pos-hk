@@ -3262,3 +3262,91 @@ label.vd-devolver input { width: 72px; height: 34px; min-height: 0; padding: 4px
 .modal-backdrop .card.fe-activar { width: 720px; max-width: 96vw; max-height: 92vh; }
 .modal-backdrop .card.adm-fe-detalle { width: 760px; max-width: 96vw; max-height: 92vh; }
 .modal-backdrop .card.msj-config { width: 640px; max-width: 94vw; max-height: 90vh; }
+
+/* ---------- Menú: grupo Administración ---------- */
+.sidebar-grupo { display: flex; flex-direction: column; }
+.sidebar-grupo-boton { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 8px; border: 0; background: transparent; color: var(--sidebar-text); font-size: 13.5px; font-weight: 600; text-align: left; box-shadow: none; min-height: 0; cursor: pointer; }
+.sidebar-grupo-boton:hover { background: var(--sidebar-bg-active); color: var(--sidebar-text-active); }
+.sidebar-grupo-boton span { flex: 1; }
+.sidebar-grupo-flecha { transition: transform 0.15s ease; opacity: 0.7; }
+.sidebar-grupo.abierto .sidebar-grupo-flecha { transform: rotate(180deg); }
+.sidebar-grupo-items { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px 18px; padding-left: 10px; border-left: 2px solid var(--border-light, rgba(148, 163, 184, 0.3)); }
+.sidebar-grupo-items a { font-size: 13px; padding: 7px 10px; }
+
+/* ---------- Administración (inicio) ---------- */
+.adm { display: flex; flex-direction: column; gap: 16px; }
+.adm-modulos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.adm-modulos > .card { margin: 0; }
+.adm-modulo { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; cursor: pointer; color: var(--text); font-weight: 400; min-height: 150px; border: 1px solid var(--border); transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.adm-modulo:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--brand); }
+.adm-modulo strong { font-size: 17px; }
+.adm-modulo span { font-size: 13px; color: var(--text-muted); }
+.adm-modulo small { margin-top: auto; font-size: 12px; font-weight: 600; color: var(--brand); }
+.adm-modulo-icono { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--brand-light, #eff6ff); color: var(--brand) !important; }
+
+/* ---------- Nómina ---------- */
+.nom { display: flex; flex-direction: column; gap: 14px; }
+.nom-pestanas { display: flex; gap: 6px; flex-wrap: wrap; }
+.nom-seccion { display: flex; flex-direction: column; gap: 12px; }
+.nom-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nom-link { background: none; border: 0; padding: 0; min-height: 0; box-shadow: none; color: var(--brand); font-weight: 600; font-size: 13px; cursor: pointer; }
+.nom-atajos { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.nom-atajos button { font-size: 12px; padding: 6px 10px; }
+.nom-totales { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.nom-totales > .card { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.nom-totales span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.nom-totales strong { font-size: 22px; color: var(--text); }
+.nom-totales small { font-size: 11px; color: var(--text-muted); }
+.nom-total-neto { border-left: 4px solid var(--success) !important; }
+.nom-total-neto strong { color: var(--success); }
+.nom-acciones { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nom-quitar { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 18px; line-height: 1; box-shadow: none; flex: 0 0 auto; }
+.nom-quitar:hover { color: var(--danger); border-color: var(--danger); }
+.nom-alerta { color: var(--danger); font-weight: 600; }
+/* Editor de novedades */
+.modal-backdrop .card.nom-editor { width: 1040px; max-width: 97vw; max-height: 94vh; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; box-sizing: border-box; }
+.nom-editor-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.nom-editor-cabecera h4 { margin: 0; font-size: 19px; }
+.nom-editor-cabecera p { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+.nom-editor-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.nom-novedades { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.nom-novedades section { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border-light, var(--border)); border-radius: 12px; }
+.nom-novedades h5 { margin: 0; font-size: 14px; }
+.nom-horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.nom-horas label, .nom-dias label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: none; letter-spacing: 0; margin: 0; }
+.nom-horas small { font-weight: 500; color: var(--brand); }
+.nom-horas input, .nom-dias input { width: 100%; box-sizing: border-box; }
+.nom-dias { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nom-lista { display: flex; flex-direction: column; gap: 6px; }
+.nom-lista-cabecera { display: flex; justify-content: space-between; align-items: center; }
+.nom-lista-cabecera h5 { font-size: 13px; }
+.nom-vacio { margin: 0; font-size: 12px; color: var(--text-muted); }
+.nom-lista-fila { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.nom-lista-fila input, .nom-lista-fila select { flex: 1 1 120px; min-width: 0; height: 36px; min-height: 0; padding: 4px 8px; font-size: 13px; }
+.nom-lista-fila input[type="number"] { flex: 0 1 110px; }
+.nom-unidad { font-size: 12px; color: var(--text-muted); }
+label.nom-check { display: flex; flex-direction: row; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: none; letter-spacing: 0; margin: 0; white-space: nowrap; }
+label.nom-check input { width: 16px; height: 16px; min-height: 0; flex: 0 0 auto; }
+.nom-editor-colilla { position: sticky; top: 0; padding: 12px; border-radius: 12px; background: var(--surface-secondary); border: 1px solid var(--border); }
+.nom-editor-colilla h5 { margin: 0 0 8px; font-size: 14px; }
+.nom-editor-acciones { display: flex; justify-content: flex-end; gap: 8px; }
+.nom-colilla { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.nom-colilla-bloque { display: flex; flex-direction: column; gap: 3px; }
+.nom-colilla h6 { margin: 4px 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.nom-colilla-fila { display: flex; justify-content: space-between; gap: 10px; }
+.nom-colilla-fila span:first-child { min-width: 0; }
+.nom-colilla-fila small { display: block; font-size: 11px; color: var(--text-muted); }
+.nom-colilla-fila span:last-child { white-space: nowrap; }
+.nom-colilla-fila.total { font-weight: 700; border-top: 1px solid var(--border); padding-top: 4px; }
+.nom-colilla-neto { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; }
+.nom-colilla-neto strong { font-size: 22px; color: #15803d; }
+.modal-backdrop .card.nom-form { width: 720px; max-width: 96vw; max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.nom-form h5 { margin: 6px 0 0; font-size: 14px; }
+.nom-parametros { display: flex; flex-direction: column; gap: 10px; max-width: 900px; }
+.nom-parametros h5 { margin: 6px 0 0; font-size: 14px; }
+@media (max-width: 900px) {
+  .nom-editor-cuerpo { grid-template-columns: 1fr; }
+  .nom-editor-colilla { position: static; }
+  .nom-totales { grid-template-columns: 1fr 1fr; }
+}
+.adm-modulo { justify-content: flex-start; }

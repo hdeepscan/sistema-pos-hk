@@ -1553,3 +1553,102 @@ model SolicitudFacturacion {
   @@index([estado])
   @@map("solicitudes_facturacion")
 }
+
+// ---------- Nómina ----------
+
+// Trabajador de la empresa (para la nómina; no tiene que ser usuario de CENTRALA).
+model EmpleadoNomina {
+  id                String    @id @default(uuid())
+  empresaId         String
+  nombre            String
+  tipoDocumento     String    @default("CC") // CC, CE, PPT, PA, TI
+  documento         String
+  cargo             String?
+  fechaIngreso      DateTime
+  fechaRetiro       DateTime?
+  tipoContrato      String    @default("INDEFINIDO") // INDEFINIDO, FIJO, OBRA_LABOR, APRENDIZAJE
+  salarioBasico     Decimal   @db.Decimal(14, 2)
+  auxilioTransporte String    @default("AUTO") // AUTO (hasta 2 SMMLV), SI, NO
+  periodicidad      String    @default("QUINCENAL") // QUINCENAL, MENSUAL
+  eps               String?
+  fondoPension      String?
+  fondoCesantias    String?
+  arlClase          Int       @default(1)
+  cajaCompensacion  String?
+  banco             String?
+  tipoCuenta        String?
+  numeroCuenta      String?
+  email             String?
+  telefono          String?
+  sucursalId        String?
+  activo            Boolean   @default(true)
+  creadoEn          DateTime  @default(now())
+  actualizadoEn     DateTime  @updatedAt
+
+  @@unique([empresaId, documento])
+  @@index([empresaId, activo])
+  @@map("empleados_nomina")
+}
+
+// Parámetros de nómina de la empresa (salario mínimo, auxilio, recargos). Se actualizan cada año.
+model ParametrosNomina {
+  id                       String   @id @default(uuid())
+  empresaId                String   @unique
+  salarioMinimo            Decimal  @db.Decimal(14, 2)
+  auxilioTransporte        Decimal  @db.Decimal(14, 2)
+  horasMes                 Int      @default(180)
+  extraDiurna              Decimal  @default(25) @db.Decimal(6, 2)
+  extraNocturna            Decimal  @default(75) @db.Decimal(6, 2)
+  recargoNocturno          Decimal  @default(35) @db.Decimal(6, 2)
+  recargoDominical         Decimal  @default(90) @db.Decimal(6, 2)
+  extraDominicalDiurna     Decimal  @default(115) @db.Decimal(6, 2)
+  extraDominicalNocturna   Decimal  @default(165) @db.Decimal(6, 2)
+  recargoDominicalNocturno Decimal  @default(125) @db.Decimal(6, 2)
+  exoneradaAportes         Boolean  @default(true)
+  actualizadoEn            DateTime @updatedAt
+
+  @@map("parametros_nomina")
+}
+
+// Una liquidación de nómina (quincena o mes).
+model PeriodoNomina {
+  id             String    @id @default(uuid())
+  empresaId      String
+  nombre         String
+  tipo           String // QUINCENAL | MENSUAL
+  fechaInicio    DateTime
+  fechaFin       DateTime
+  dias           Int
+  estado         String    @default("BORRADOR") // BORRADOR | APROBADA | PAGADA
+  parametros     Json // copia de los parámetros usados (no cambia si luego se actualizan)
+  totalDevengado Decimal   @default(0) @db.Decimal(14, 2)
+  totalDeducido  Decimal   @default(0) @db.Decimal(14, 2)
+  totalNeto      Decimal   @default(0) @db.Decimal(14, 2)
+  costoEmpresa   Decimal   @default(0) @db.Decimal(14, 2)
+  gastoId        String? // gasto registrado al pagarla
+  creadoPorId    String?
+  creadoEn       DateTime  @default(now())
+  aprobadaEn     DateTime?
+  pagadaEn       DateTime?
+
+  lineas LineaNomina[]
+
+  @@index([empresaId, fechaInicio])
+  @@map("periodos_nomina")
+}
+
+// El pago de un trabajador en una liquidación: sus novedades y el cálculo.
+model LineaNomina {
+  id          String        @id @default(uuid())
+  periodoId   String
+  periodo     PeriodoNomina @relation(fields: [periodoId], references: [id], onDelete: Cascade)
+  empleadoId  String
+  empleado    Json // copia de los datos del trabajador al liquidar
+  novedades   Json
+  calculo     Json
+  neto        Decimal       @db.Decimal(14, 2)
+  actualizado DateTime      @updatedAt
+
+  @@unique([periodoId, empleadoId])
+  @@map("lineas_nomina")
+}

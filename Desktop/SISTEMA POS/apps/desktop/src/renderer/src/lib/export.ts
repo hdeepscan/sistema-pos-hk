@@ -68,3 +68,25 @@ export async function exportarPDF<T>(
     contenidoBase64: bufferABase64(arrayBuffer),
   });
 }
+
+/** Excel con varias hojas y números de verdad (para sumar en Excel). */
+export async function exportarExcelHojas(
+  nombreArchivo: string,
+  hojas: { nombre: string; filas: Record<string, string | number | null>[] }[]
+) {
+  const libro = XLSX.utils.book_new();
+  for (const h of hojas) {
+    const hoja = XLSX.utils.json_to_sheet(h.filas);
+    // Ancho de columnas según el contenido.
+    const claves = Object.keys(h.filas[0] ?? {});
+    hoja["!cols"] = claves.map((k) => ({
+      wch: Math.min(45, Math.max(k.length, ...h.filas.map((f) => String(f[k] ?? "").length)) + 2),
+    }));
+    XLSX.utils.book_append_sheet(libro, hoja, h.nombre.slice(0, 31));
+  }
+  const arrayBuffer = XLSX.write(libro, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  await window.pos.guardarArchivo({
+    nombreSugerido: `${nombreArchivo}.xlsx`,
+    contenidoBase64: bufferABase64(arrayBuffer),
+  });
+}

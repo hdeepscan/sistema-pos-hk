@@ -12,6 +12,8 @@ import { ProtectedAdminRoute } from "./components/ProtectedAdminRoute";
 import Login from "./screens/Login";
 import CentralaAdmin from "./screens/CentralaAdmin";
 import AdminFacturacion from "./screens/AdminFacturacion";
+import Nomina from "./screens/Nomina";
+import Administracion from "./screens/Administracion";
 import { ProveedoresAnalytics } from "./screens/ProveedoresAnalytics";
 import SeleccionSucursal from "./screens/SeleccionSucursal";
 import Layout from "./screens/Layout";
@@ -280,6 +282,9 @@ export default function App() {
           <Route path="/creditos" element={<Creditos />} />
           <Route path="/proveedores" element={<Proveedores />} />
           <Route path="/gastos" element={<Gastos />} />
+          <Route path="/administracion" element={<Administracion />} />
+          <Route path="/nomina" element={<Nomina />} />
+          <Route path="/nomina/:periodoId" element={<Nomina />} />
           <Route path="/reportes" element={<Reportes />} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/usuarios" element={<Usuarios />} />

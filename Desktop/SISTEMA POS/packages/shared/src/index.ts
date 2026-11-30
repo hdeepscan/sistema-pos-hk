@@ -32,6 +32,7 @@ export const PERMISOS = [
   "cotizaciones.editar",
   "cotizaciones.eliminar",
   "mensajes.atender",
+  "nomina.administrar",
 ] as const;
 export type Permiso = (typeof PERMISOS)[number];
 
@@ -52,6 +53,7 @@ export const ETIQUETAS_PERMISOS: Record<Permiso, string> = {
   "devoluciones.realizar": "Realizar devoluciones",
   "descuentos.aplicar": "Aplicar descuentos",
   "mensajes.atender": "Ver y responder mensajes (Messenger, Instagram, WhatsApp)",
+  "nomina.administrar": "Administrar nómina (empleados y liquidaciones)",
   "facturas.anular": "Anular facturas",
   "ventas.sin_stock": "Vender sin existencias",
   "caja.administrar": "Abrir y cerrar caja",
@@ -628,4 +630,272 @@ export function formatearVariante(varianteTitulo: string | null): string {
   }
 
   return varianteTitulo;
+}
+
+// =====================================================================
+// Cálculo de nómina (Colombia). Lo usan el servidor (al guardar) y la pantalla (vista previa en vivo),
+// así los dos siempre dan el mismo resultado.
+//
+// Reglas principales:
+// - Mes comercial de 30 días; quincena de 15.
+// - Salud 4% y pensión 4% del trabajador sobre el IBC: salario devengado + horas extra + recargos +
+//   bonificaciones salariales (NO el auxilio de transporte ni las bonificaciones no salariales).
+// - Fondo de solidaridad pensional si el IBC mensual es de 4 SMMLV o más (1% a 2%).
+// - Auxilio de transporte para quien gana hasta 2 SMMLV, proporcional a los días trabajados.
+// - Horas extra y recargos sobre el valor de la hora (salario / horas del mes).
+// - Incapacidad por enfermedad general al 66,67% (nunca menos del mínimo diario); laboral y
+//   licencias de maternidad/paternidad al 100%.
+// - Prestaciones (cesantías, intereses, prima, vacaciones) y aportes del empleador se calculan como
+//   costo de la empresa (no se descuentan al trabajador).
+// Todos los valores (salario mínimo, auxilio, % de recargos) vienen de los parámetros de la empresa.
+
+export interface ParametrosNomina {
+  salarioMinimo: number;
+  auxilioTransporte: number;
+  horasMes: number; // jornada mensual para el valor de la hora (42 h/semana = 180)
+  // Porcentaje adicional sobre la hora ordinaria (ej. 25 = +25%).
+  extraDiurna: number;
+  extraNocturna: number;
+  recargoNocturno: number;
+  recargoDominical: number;
+  extraDominicalDiurna: number;
+  extraDominicalNocturna: number;
+  recargoDominicalNocturno: number;
+  exoneradaAportes: boolean; // Art. 114-1 E.T.: sin salud 8,5%, SENA ni ICBF del empleador
+}
+
+export const PARAMETROS_POR_DEFECTO: Omit<ParametrosNomina, "salarioMinimo" | "auxilioTransporte"> = {
+  horasMes: 180,
+  extraDiurna: 25,
+  extraNocturna: 75,
+  recargoNocturno: 35,
+  recargoDominical: 90,
+  extraDominicalDiurna: 115,
+  extraDominicalNocturna: 165,
+  recargoDominicalNocturno: 125,
+  exoneradaAportes: true,
+};
+
+export const TIPOS_HORA = [
+  { clave: "extraDiurna", nombre: "Hora extra diurna", recargoSobreBase: false },
+  { clave: "extraNocturna", nombre: "Hora extra nocturna", recargoSobreBase: false },
+  { clave: "recargoNocturno", nombre: "Recargo nocturno", recargoSobreBase: true },
+  { clave: "recargoDominical", nombre: "Recargo dominical/festivo", recargoSobreBase: true },
+  { clave: "recargoDominicalNocturno", nombre: "Recargo dominical nocturno", recargoSobreBase: true },
+  { clave: "extraDominicalDiurna", nombre: "Extra dominical/festiva diurna", recargoSobreBase: false },
+  { clave: "extraDominicalNocturna", nombre: "Extra dominical/festiva nocturna", recargoSobreBase: false },
+] as const;
+export type TipoHora = (typeof TIPOS_HORA)[number]["clave"];
+
+export type TipoIncapacidad = "GENERAL" | "LABORAL" | "MATERNIDAD";
+export type TipoLicencia = "REMUNERADA" | "NO_REMUNERADA";
+
+export interface NovedadesNomina {
+  horas: Partial<Record<TipoHora, number>>;
+  incapacidades: { tipo: TipoIncapacidad; dias: number }[];
+  licencias: { tipo: TipoLicencia; dias: number; concepto?: string }[]; // permisos y licencias
+  vacacionesDias: number; // vacaciones disfrutadas en el periodo
+  ausenciasDias: number; // ausencias no justificadas (se descuentan)
+  bonificaciones: { concepto: string; valor: number; salarial: boolean }[];
+  deducciones: { concepto: string; valor: number; tipo?: "LIBRANZA" | "PRESTAMO" | "EMBARGO" | "RETENCION" | "OTRA" }[];
+}
+
+export const NOVEDADES_VACIAS: NovedadesNomina = {
+  horas: {},
+  incapacidades: [],
+  licencias: [],
+  vacacionesDias: 0,
+  ausenciasDias: 0,
+  bonificaciones: [],
+  deducciones: [],
+};
+
+export interface EmpleadoNomina {
+  salarioBasico: number; // mensual
+  auxilioTransporte: "AUTO" | "SI" | "NO";
+  arlClase: number; // 1 a 5
+  tipoContrato: string; // APRENDIZAJE no aporta pensión; PRESTACION_SERVICIOS no se liquida aquí
+}
+
+export interface LineaCalculo {
+  concepto: string;
+  detalle?: string;
+  valor: number;
+}
+
+export interface ResultadoNomina {
+  diasPeriodo: number;
+  diasTrabajados: number;
+  valorDia: number;
+  valorHora: number;
+  devengados: LineaCalculo[];
+  deducciones: LineaCalculo[];
+  totalDevengado: number;
+  totalDeducciones: number;
+  neto: number;
+  ibc: number; // base de salud y pensión del periodo
+  aportesEmpleador: LineaCalculo[];
+  provisiones: LineaCalculo[];
+  costoEmpresa: number; // devengado + aportes + provisiones
+}
+
+const ARL: Record<number, number> = { 1: 0.522, 2: 1.044, 3: 2.436, 4: 4.35, 5: 6.96 };
+
+const r = (n: number) => Math.round(n);
+
+/** Porcentaje del fondo de solidaridad pensional según el IBC mensual en SMMLV. */
+export function porcentajeSolidaridad(ibcMensual: number, smmlv: number): number {
+  if (!smmlv) return 0;
+  const veces = ibcMensual / smmlv;
+  if (veces < 4) return 0;
+  if (veces < 16) return 1;
+  if (veces < 17) return 1.2;
+  if (veces < 18) return 1.4;
+  if (veces < 19) return 1.6;
+  if (veces < 20) return 1.8;
+  return 2;
+}
+
+export function calcularNomina(
+  empleado: EmpleadoNomina,
+  novedadesEntrada: Partial<NovedadesNomina>,
+  p: ParametrosNomina,
+  periodo: { dias: number } // 15 quincena, 30 mes
+): ResultadoNomina {
+  const n: NovedadesNomina = { ...NOVEDADES_VACIAS, ...novedadesEntrada, horas: { ...(novedadesEntrada.horas ?? {}) } };
+  const diasPeriodo = periodo.dias;
+  const salario = Math.max(0, empleado.salarioBasico);
+  const valorDia = salario / 30;
+  const valorHora = p.horasMes > 0 ? salario / p.horasMes : 0;
+  const minimoDia = p.salarioMinimo / 30;
+  const aprendiz = empleado.tipoContrato === "APRENDIZAJE";
+
+  const diasIncapacidad = n.incapacidades.reduce((a, i) => a + Math.max(0, i.dias), 0);
+  const diasLicRem = n.licencias.filter((l) => l.tipo === "REMUNERADA").reduce((a, l) => a + Math.max(0, l.dias), 0);
+  const diasLicNoRem = n.licencias.filter((l) => l.tipo === "NO_REMUNERADA").reduce((a, l) => a + Math.max(0, l.dias), 0);
+  const diasVacaciones = Math.max(0, n.vacacionesDias);
+  const diasAusencia = Math.max(0, n.ausenciasDias);
+  const diasTrabajados = Math.max(0, diasPeriodo - diasIncapacidad - diasLicRem - diasLicNoRem - diasVacaciones - diasAusencia);
+
+  const devengados: LineaCalculo[] = [];
+  const deducciones: LineaCalculo[] = [];
+
+  // Salario por los días trabajados.
+  const salarioDias = r(valorDia * diasTrabajados);
+  devengados.push({ concepto: "Salario", detalle: `${diasTrabajados} día(s) × ${r(valorDia).toLocaleString("es-CO")}`, valor: salarioDias });
+
+  // Vacaciones disfrutadas y licencias remuneradas: se pagan con el salario del día.
+  if (diasVacaciones > 0) devengados.push({ concepto: "Vacaciones disfrutadas", detalle: `${diasVacaciones} día(s)`, valor: r(valorDia * diasVacaciones) });
+  if (diasLicRem > 0) devengados.push({ concepto: "Licencias y permisos remunerados", detalle: `${diasLicRem} día(s)`, valor: r(valorDia * diasLicRem) });
+
+  // Incapacidades.
+  let valorIncapacidades = 0;
+  for (const inc of n.incapacidades) {
+    if (inc.dias <= 0) continue;
+    const pct = inc.tipo === "GENERAL" ? 66.67 : 100;
+    const diario = inc.tipo === "GENERAL" ? Math.max(valorDia * 0.6667, minimoDia) : valorDia;
+    const v = r(diario * inc.dias);
+    valorIncapacidades += v;
+    devengados.push({
+      concepto: inc.tipo === "GENERAL" ? "Incapacidad enfermedad general" : inc.tipo === "LABORAL" ? "Incapacidad laboral (ARL)" : "Licencia de maternidad/paternidad",
+      detalle: `${inc.dias} día(s) al ${pct}%`,
+      valor: v,
+    });
+  }
+
+  // Horas extra y recargos.
+  let valorHoras = 0;
+  for (const t of TIPOS_HORA) {
+    const horas = Number(n.horas[t.clave] ?? 0);
+    if (!horas) continue;
+    const pct = Number(p[t.clave]) || 0;
+    // Recargo: solo el adicional (la hora ya está en el salario). Extra: hora completa + adicional.
+    const factor = t.recargoSobreBase ? pct / 100 : 1 + pct / 100;
+    const v = r(valorHora * horas * factor);
+    valorHoras += v;
+    devengados.push({ concepto: t.nombre, detalle: `${horas} h × ${(factor * 100).toFixed(0)}%`, valor: v });
+  }
+
+  // Bonificaciones.
+  let bonosSalariales = 0;
+  for (const b of n.bonificaciones) {
+    if (!b.valor) continue;
+    if (b.salarial) bonosSalariales += b.valor;
+    devengados.push({ concepto: b.concepto || "Bonificación", detalle: b.salarial ? "salarial" : "no salarial", valor: r(b.valor) });
+  }
+
+  // Auxilio de transporte: hasta 2 SMMLV, por días efectivamente trabajados.
+  const tieneAuxilio =
+    empleado.auxilioTransporte === "SI" || (empleado.auxilioTransporte === "AUTO" && salario <= 2 * p.salarioMinimo && !aprendiz);
+  const auxilio = tieneAuxilio ? r((p.auxilioTransporte / 30) * diasTrabajados) : 0;
+  if (auxilio > 0) devengados.push({ concepto: "Auxilio de transporte", detalle: `${diasTrabajados} día(s)`, valor: auxilio });
+
+  const totalDevengado = devengados.reduce((a, d) => a + d.valor, 0);
+
+  // IBC: todo lo salarial (sin auxilio de transporte ni bonos no salariales).
+  const ibc = Math.max(0, salarioDias + r(valorDia * (diasVacaciones + diasLicRem)) + valorIncapacidades + valorHoras + bonosSalariales);
+  const ibcMensual = (ibc / diasPeriodo) * 30;
+
+  if (!aprendiz) {
+    deducciones.push({ concepto: "Salud", detalle: "4% del IBC", valor: r(ibc * 0.04) });
+    deducciones.push({ concepto: "Pensión", detalle: "4% del IBC", valor: r(ibc * 0.04) });
+    const fsp = porcentajeSolidaridad(ibcMensual, p.salarioMinimo);
+    if (fsp > 0) deducciones.push({ concepto: "Fondo de solidaridad pensional", detalle: `${fsp}% del IBC`, valor: r((ibc * fsp) / 100) });
+  }
+  if (diasAusencia > 0 || diasLicNoRem > 0) {
+    // Informativo: esos días ya no se pagaron en "Salario".
+  }
+  for (const d of n.deducciones) {
+    if (!d.valor) continue;
+    deducciones.push({ concepto: d.concepto || "Deducción", detalle: d.tipo ? d.tipo.toLowerCase() : undefined, valor: r(d.valor) });
+  }
+  const totalDeducciones = deducciones.reduce((a, d) => a + d.valor, 0);
+
+  // Costo empresa: aportes y provisiones.
+  const aportesEmpleador: LineaCalculo[] = [];
+  const salarioAlto = ibcMensual >= 10 * p.salarioMinimo;
+  if (!aprendiz) {
+    if (!p.exoneradaAportes || salarioAlto) aportesEmpleador.push({ concepto: "Salud empleador", detalle: "8,5%", valor: r(ibc * 0.085) });
+    aportesEmpleador.push({ concepto: "Pensión empleador", detalle: "12%", valor: r(ibc * 0.12) });
+  } else {
+    aportesEmpleador.push({ concepto: "Salud empleador (aprendiz)", detalle: "12,5%", valor: r(ibc * 0.125) });
+  }
+  const arl = ARL[empleado.arlClase] ?? ARL[1];
+  aportesEmpleador.push({ concepto: `ARL clase ${empleado.arlClase || 1}`, detalle: `${arl}%`, valor: r((ibc * arl) / 100) });
+  if (!aprendiz) {
+    aportesEmpleador.push({ concepto: "Caja de compensación", detalle: "4%", valor: r(ibc * 0.04) });
+    if (!p.exoneradaAportes || salarioAlto) {
+      aportesEmpleador.push({ concepto: "ICBF", detalle: "3%", valor: r(ibc * 0.03) });
+      aportesEmpleador.push({ concepto: "SENA", detalle: "2%", valor: r(ibc * 0.02) });
+    }
+  }
+
+  const provisiones: LineaCalculo[] = [];
+  if (!aprendiz) {
+    const basePrestaciones = ibc + auxilio;
+    const cesantias = r(basePrestaciones * 0.0833);
+    provisiones.push({ concepto: "Cesantías", detalle: "8,33%", valor: cesantias });
+    provisiones.push({ concepto: "Intereses de cesantías", detalle: "12% anual", valor: r(cesantias * 0.12) });
+    provisiones.push({ concepto: "Prima de servicios", detalle: "8,33%", valor: r(basePrestaciones * 0.0833) });
+    provisiones.push({ concepto: "Vacaciones", detalle: "4,17%", valor: r(salarioDias * 0.0417) });
+  }
+
+  const costoEmpresa =
+    totalDevengado + aportesEmpleador.reduce((a, x) => a + x.valor, 0) + provisiones.reduce((a, x) => a + x.valor, 0);
+
+  return {
+    diasPeriodo,
+    diasTrabajados,
+    valorDia: r(valorDia),
+    valorHora: r(valorHora),
+    devengados,
+    deducciones,
+    totalDevengado,
+    totalDeducciones,
+    neto: totalDevengado - totalDeducciones,
+    ibc,
+    aportesEmpleador,
+    provisiones,
+    costoEmpresa,
+  };
 }
