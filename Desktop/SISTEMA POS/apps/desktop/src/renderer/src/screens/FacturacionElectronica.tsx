@@ -38,7 +38,7 @@ interface Comprobante {
   id: string;
   ventaId: string;
   tipo: "FACTURA" | "NOTA_CREDITO";
-  estado: "PENDIENTE" | "ENVIANDO" | "EMITIDA" | "ERROR";
+  estado: "PENDIENTE" | "ENVIANDO" | "VALIDANDO" | "EMITIDA" | "ERROR";
   intentos: number;
   ultimoError: string | null;
   numero: string | null;
@@ -59,6 +59,7 @@ const NOMBRE_PAQUETE: Record<string, string> = {
 const ESTADO: Record<Comprobante["estado"], { texto: string; clase: string }> = {
   PENDIENTE: { texto: "En cola", clase: "warning" },
   ENVIANDO: { texto: "Enviando", clase: "warning" },
+  VALIDANDO: { texto: "Validando DIAN", clase: "warning" },
   EMITIDA: { texto: "Emitida", clase: "success" },
   ERROR: { texto: "Con error", clase: "danger" },
 };
@@ -100,7 +101,7 @@ export default function FacturacionElectronica() {
 
   // Mientras haya comprobantes en cola, se refresca cada 10 segundos.
   useEffect(() => {
-    if (!comprobantes.some((c) => c.estado === "PENDIENTE" || c.estado === "ENVIANDO")) return;
+    if (!comprobantes.some((c) => c.estado === "PENDIENTE" || c.estado === "ENVIANDO" || c.estado === "VALIDANDO")) return;
     const t = setInterval(() => void cargar(), 10_000);
     return () => clearInterval(t);
   }, [comprobantes, cargar]);

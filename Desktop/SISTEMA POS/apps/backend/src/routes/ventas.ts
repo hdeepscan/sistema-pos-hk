@@ -742,7 +742,7 @@ export async function ventasRoutes(app: FastifyInstance) {
 
     // Una venta con factura electrónica ante la DIAN no se puede borrar: se anula con nota crédito.
     const facturada = await prisma.comprobanteElectronico.findFirst({
-      where: { ventaId: id, tipo: "FACTURA", estado: { in: ["EMITIDA", "ENVIANDO"] } },
+      where: { ventaId: id, tipo: "FACTURA", estado: { in: ["EMITIDA", "ENVIANDO", "VALIDANDO"] } },
     });
     if (facturada) {
       return reply.code(409).send({

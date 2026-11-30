@@ -9,6 +9,7 @@ import {
   credencialesDe,
   ErrorTFactura,
   probarConexion,
+  resumenConfig,
   type CredencialesTFactura,
 } from "../lib/tfactura.js";
 import {
@@ -91,9 +92,9 @@ export async function facturacionRoutes(app: FastifyInstance) {
     let ok = false;
     let mensaje: string;
     try {
-      await probarConexion(empresaId, credenciales);
+      const prueba = await probarConexion(empresaId, credenciales);
       ok = true;
-      mensaje = "Conexión con TFactura correcta";
+      mensaje = resumenConfig(prueba.config);
     } catch (err) {
       mensaje = err instanceof Error ? err.message : String(err);
       if (!(err instanceof ErrorTFactura)) console.error("[facturacion] Error probando la conexión:", err);
@@ -145,9 +146,9 @@ export async function facturacionRoutes(app: FastifyInstance) {
     let ok = false;
     let mensaje: string;
     try {
-      await probarConexion(empresaId, credenciales);
+      const prueba = await probarConexion(empresaId, credenciales);
       ok = true;
-      mensaje = "Conexión con TFactura correcta";
+      mensaje = resumenConfig(prueba.config);
     } catch (err) {
       mensaje = err instanceof Error ? err.message : String(err);
     }
@@ -289,7 +290,9 @@ export async function facturacionRoutes(app: FastifyInstance) {
     const c = await prisma.comprobanteElectronico.findFirst({ where: { id, empresaId } });
     if (!c) return reply.code(404).send({ error: "Comprobante no encontrado" });
     if (c.estado === "EMITIDA") return reply.code(400).send({ error: "Este comprobante ya fue emitido" });
-    if (c.estado === "ENVIANDO") return reply.code(400).send({ error: "Se está enviando en este momento" });
+    if (c.estado === "ENVIANDO" || c.estado === "VALIDANDO") {
+      return reply.code(400).send({ error: "Se está enviando o la DIAN la está validando en este momento" });
+    }
 
     let paqueteId = c.paqueteId;
     if (!paqueteId) {

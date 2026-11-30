@@ -151,20 +151,69 @@ export function olvidarToken(empresaId: string) {
   tokens.delete(empresaId);
 }
 
-/** Prueba la conexión: pide un token y la lista de impuestos (alícuotas). */
-export async function probarConexion(empresaId: string, c: CredencialesTFactura) {
-  olvidarToken(empresaId);
-  const alicuotas = await llamarTFactura<any>(empresaId, c, "ListarAlicuotas");
-  return { alicuotas: Array.isArray(alicuotas) ? alicuotas : [] };
+// ---------- Configuración de la empresa en TFactura ----------
+
+export interface ConfigEmpresaTF {
+  empresa: string | null;
+  listaParaFacturar: boolean;
+  mensaje: string | null;
+  puedeFacturas: boolean;
+  puedeNotasCredito: boolean;
+  electronico: boolean; // false = documento POS
 }
 
-// ---------- Alícuotas de IVA ----------
+export function leerConfigEmpresa(d: any): ConfigEmpresaTF {
+  return {
+    empresa: d?.NombreEmpresa ?? null,
+    listaParaFacturar: d?.EmpresaListaParaFacturar !== false,
+    mensaje: d?.Mensaje || null,
+    puedeFacturas: d?.PuedeEmitirFacturas !== false,
+    puedeNotasCredito: d?.PuedeEmitirCreditos === true,
+    electronico: d?.EsElectronico === true,
+  };
+}
+
+export function resumenConfig(c: ConfigEmpresaTF): string {
+  const partes = [
+    `Conectado a "${c.empresa ?? "TFactura"}"`,
+    c.electronico ? "factura electrónica" : "documento POS",
+    c.puedeNotasCredito ? "notas crédito habilitadas" : "notas crédito sin habilitar",
+  ];
+  if (!c.listaParaFacturar || !c.puedeFacturas) partes.push(`aún no puede facturar${c.mensaje ? `: ${c.mensaje}` : ""}`);
+  return partes.join(" · ");
+}
+
+const configCache = new Map<string, { config: ConfigEmpresaTF; hasta: number }>();
+
+export async function configuracionEmpresa(empresaId: string, c: CredencialesTFactura, refrescar = false): Promise<ConfigEmpresaTF> {
+  const guardado = configCache.get(empresaId);
+  if (!refrescar && guardado && guardado.hasta > Date.now()) return guardado.config;
+  const config = leerConfigEmpresa(await llamarTFactura<any>(empresaId, c, "ObtenerConfiguracionEmpresa"));
+  configCache.set(empresaId, { config, hasta: Date.now() + 60 * 60_000 });
+  return config;
+}
+
+/** Prueba la conexión: pide un token, lee la configuración de la empresa y sus impuestos. */
+export async function probarConexion(empresaId: string, c: CredencialesTFactura) {
+  olvidarToken(empresaId);
+  alicuotasCache.delete(empresaId);
+  const config = await configuracionEmpresa(empresaId, c, true);
+  const alicuotas = await alicuotasDe(empresaId, c);
+  return { config, alicuotas };
+}
+
+/** Toda la información de un comprobante (estado ante la DIAN, CUFE, PDF, número). */
+export async function infoMovimiento(empresaId: string, c: CredencialesTFactura, movimientoId: number) {
+  return llamarTFactura<any>(empresaId, c, "ObtenerInfoMovimiento", { MovimientoId: movimientoId });
+}
+
+// ---------- Alícuotas (IVA e impoconsumo) ----------
 
 export interface Alicuota {
-  AlicuotaCodigo: number;
+  AlicuotaCodigo: string;
   AlicuotaPorcentaje: number;
   ImpuestoID?: number;
-  Nombre?: string;
+  Impuesto?: string; // "IVA" | "INC"
 }
 
 const alicuotasCache = new Map<string, { lista: Alicuota[]; hasta: number }>();
@@ -173,25 +222,36 @@ export async function alicuotasDe(empresaId: string, c: CredencialesTFactura): P
   const guardado = alicuotasCache.get(empresaId);
   if (guardado && guardado.hasta > Date.now()) return guardado.lista;
   const data = await llamarTFactura<any>(empresaId, c, "ListarAlicuotas");
+  // TFactura responde, por ejemplo: { AlicuotaCodigo: "19", AlicuotaPorcentaje: 19, ImpuestoID: 743, ImpuestoNombre: "IVA" }.
+  // El mismo porcentaje puede existir para IVA y para INC (impoconsumo), con distinto ImpuestoID.
   const lista: Alicuota[] = (Array.isArray(data) ? data : [])
     .map((a: any) => ({
-      AlicuotaCodigo: Number(a.AlicuotaCodigo ?? a.Codigo ?? a.AlicuotaID),
+      AlicuotaCodigo: String(a.AlicuotaCodigo ?? a.Codigo ?? ""),
       AlicuotaPorcentaje: Number(a.AlicuotaPorcentaje ?? a.Porcentaje),
       ImpuestoID: a.ImpuestoID != null ? Number(a.ImpuestoID) : undefined,
-      Nombre: a.AlicuotaNombre ?? a.Nombre,
+      Impuesto: a.ImpuestoNombre ?? undefined,
     }))
-    .filter((a) => Number.isFinite(a.AlicuotaCodigo) && Number.isFinite(a.AlicuotaPorcentaje));
+    .filter((a) => a.AlicuotaCodigo !== "" && Number.isFinite(a.AlicuotaPorcentaje));
   alicuotasCache.set(empresaId, { lista, hasta: Date.now() + 6 * 60 * 60_000 });
   return lista;
 }
 
-/** La alícuota de IVA de TFactura con ese porcentaje (19, 5 o 0). Prefiere la del impuesto IVA. */
+/** La alícuota con ese porcentaje. Si existe como IVA y como impoconsumo, se usa la de IVA. */
 export function alicuotaPara(lista: Alicuota[], porcentaje: number): Alicuota | undefined {
   const mismas = lista.filter((a) => Math.abs(a.AlicuotaPorcentaje - porcentaje) < 0.001);
-  return mismas.find((a) => /iva/i.test(a.Nombre ?? "")) ?? mismas[0];
+  return mismas.find((a) => /^iva$/i.test(a.Impuesto ?? "")) ?? mismas[0];
 }
 
 // ---------- Resultado de una factura ----------
+
+// Estados de TFactura (ListarEstados): 1 Abierto, 2 Pendiente de validación, 3 Emitido, 4 No aplica,
+// 5 Anulado, 6 Rechazado, 7 Aprobado, 8 Cerrado, 9 Pendiente de aprobación, 10 Esperando respuesta.
+export type EstadoTF = "LISTO" | "VALIDANDO" | "RECHAZADO";
+export function estadoDe(estadoId: number | null | undefined): EstadoTF {
+  if (estadoId === 6 || estadoId === 5) return "RECHAZADO";
+  if (estadoId === 1 || estadoId === 2 || estadoId === 9 || estadoId === 10) return "VALIDANDO";
+  return "LISTO";
+}
 
 export interface ResultadoMovimiento {
   movimientoId: number | null;
@@ -199,20 +259,22 @@ export interface ResultadoMovimiento {
   cufe: string | null;
   urlPdf: string | null;
   total: number | null;
+  estado: EstadoTF;
 }
 
 export function leerResultado(data: any): ResultadoMovimiento {
+  // El número que ve el cliente: "Factura de venta POS POS-00000009" → "POS-00000009".
+  const desdeDescripcion = typeof data?.Descripcion === "string" ? data.Descripcion.trim().split(/\s+/).pop() : null;
+  const letra = data?.Letra && !/^no$/i.test(String(data.Letra)) ? String(data.Letra) : "";
   const numero =
-    data?.Numero != null
-      ? [data?.Letra, data?.Numero].filter((x) => x != null && x !== "").join("")
-      : data?.NroFactura != null
-        ? String(data.NroFactura)
-        : null;
+    (desdeDescripcion && /\d/.test(desdeDescripcion) ? desdeDescripcion : null) ??
+    (data?.Numero != null ? `${letra}${data.Numero}` : data?.NroFactura != null ? String(data.NroFactura) : null);
   return {
     movimientoId: data?.MovimientoId != null && Number(data.MovimientoId) > 0 ? Number(data.MovimientoId) : null,
     numero: numero || null,
     cufe: data?.CAE || data?.CUFE || data?.Cufe || null,
-    urlPdf: data?.UrlPDF || data?.UrlPdf || null,
+    urlPdf: (data?.UrlPDF || data?.UrlPdf || null)?.replace(/([^:])\/\/+/g, "$1/") ?? null,
     total: data?.Total != null ? Number(data.Total) : null,
+    estado: estadoDe(data?.EstadoId != null ? Number(data.EstadoId) : null),
   };
 }

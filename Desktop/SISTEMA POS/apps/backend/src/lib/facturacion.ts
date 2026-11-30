@@ -5,6 +5,9 @@ import {
   credencialesDe,
   ErrorTFactura,
   leerResultado,
+  configuracionEmpresa,
+  infoMovimiento,
+  type ResultadoMovimiento,
   llamarTFactura,
 } from "./tfactura.js";
 
@@ -191,7 +194,7 @@ export async function solicitarFacturaVenta(
 /** Tras una devolución: si la venta ya tenía factura electrónica, se hace la nota crédito. */
 export async function programarNotaCredito(empresaId: string, ventaId: string, devolucionId: string) {
   const factura = await prisma.comprobanteElectronico.findFirst({
-    where: { ventaId, tipo: "FACTURA", estado: { in: ["EMITIDA", "ENVIANDO"] } },
+    where: { ventaId, tipo: "FACTURA", estado: { in: ["EMITIDA", "ENVIANDO", "VALIDANDO"] } },
   });
   if (!factura) return null;
   const paqueteId = await consumirFactura(empresaId);
@@ -307,27 +310,13 @@ export async function procesarComprobante(comprobanteId: string): Promise<void> 
     const c = await prisma.comprobanteElectronico.findUniqueOrThrow({ where: { id: comprobanteId } });
 
     try {
-      const resultado = c.tipo === "FACTURA" ? await enviarFactura(c.empresaId, c.ventaId) : await enviarNotaCredito(c);
-      await prisma.comprobanteElectronico.update({
-        where: { id: c.id },
-        data: {
-          estado: "EMITIDA",
-          movimientoId: resultado.movimientoId,
-          numero: resultado.numero,
-          cufe: resultado.cufe,
-          urlPdf: resultado.urlPdf,
-          total: resultado.total,
-          emitidaEn: new Date(),
-          ultimoError: null,
-        },
-      });
-      // Pedida desde el chat: se le envía el PDF al cliente apenas la DIAN la aprueba.
-      if (c.enviarAConversacionId && c.tipo === "FACTURA") {
-        const { enviarFacturaChat } = await import("./mensajeria-modulos.js");
-        await enviarFacturaChat(c.empresaId, c.id, c.enviarAConversacionId).catch((err) =>
-          console.error(`[facturacion] Factura emitida, pero no se pudo enviar por el chat: ${err instanceof Error ? err.message : err}`)
-        );
+      let resultado = c.tipo === "FACTURA" ? await enviarFactura(c.empresaId, c.ventaId) : await enviarNotaCredito(c);
+      // La respuesta de "crear" no siempre trae el CUFE, el número y el PDF: se completan con la
+      // información del comprobante.
+      if (resultado.movimientoId && (!resultado.urlPdf || !resultado.cufe || resultado.estado !== "LISTO")) {
+        resultado = await completarResultado(c.empresaId, resultado);
       }
+      await aplicarResultado(c, resultado);
     } catch (err) {
       const mensaje = err instanceof Error ? err.message : String(err);
       const reintentable = err instanceof ErrorTFactura ? err.reintentable : false;
@@ -353,6 +342,82 @@ export async function procesarComprobante(comprobanteId: string): Promise<void> 
     }
   } finally {
     enCurso.delete(comprobanteId);
+  }
+}
+
+async function completarResultado(empresaId: string, r: ResultadoMovimiento): Promise<ResultadoMovimiento> {
+  try {
+    const credenciales = await credencialesDe(empresaId);
+    if (!credenciales || !r.movimientoId) return r;
+    const info = leerResultado(await infoMovimiento(empresaId, credenciales, r.movimientoId));
+    return {
+      movimientoId: r.movimientoId,
+      numero: info.numero ?? r.numero,
+      cufe: info.cufe ?? r.cufe,
+      urlPdf: info.urlPdf ?? r.urlPdf,
+      total: info.total ?? r.total,
+      estado: info.estado,
+    };
+  } catch {
+    return r;
+  }
+}
+
+const ESPERAS_VALIDACION_MS = [2 * 60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
+
+/** Guarda lo que respondió TFactura: emitida, esperando la validación de la DIAN o rechazada. */
+async function aplicarResultado(
+  c: { id: string; empresaId: string; tipo: string; paqueteId: string | null; enviarAConversacionId: string | null; intentos: number },
+  r: ResultadoMovimiento
+) {
+  const datos = { movimientoId: r.movimientoId, numero: r.numero, cufe: r.cufe, urlPdf: r.urlPdf, total: r.total };
+  if (r.estado === "RECHAZADO") {
+    await prisma.comprobanteElectronico.update({
+      where: { id: c.id },
+      data: { ...datos, estado: "ERROR", ultimoError: "La DIAN rechazó el documento. Revisa los datos del cliente y reintenta.", paqueteId: null },
+    });
+    await devolverFactura(c.paqueteId);
+    return;
+  }
+  if (r.estado === "VALIDANDO") {
+    const vueltas = await prisma.comprobanteElectronico.findUnique({ where: { id: c.id }, select: { estado: true } });
+    const paso = vueltas?.estado === "VALIDANDO" ? Math.min(c.intentos, ESPERAS_VALIDACION_MS.length - 1) : 0;
+    await prisma.comprobanteElectronico.update({
+      where: { id: c.id },
+      data: { ...datos, estado: "VALIDANDO", ultimoError: null, proximoIntento: new Date(Date.now() + ESPERAS_VALIDACION_MS[paso]) },
+    });
+    return;
+  }
+  await prisma.comprobanteElectronico.update({
+    where: { id: c.id },
+    data: { ...datos, estado: "EMITIDA", emitidaEn: new Date(), ultimoError: null },
+  });
+  // Pedida desde el chat: se le envía el PDF al cliente apenas queda emitida.
+  if (c.enviarAConversacionId && c.tipo === "FACTURA") {
+    const { enviarFacturaChat } = await import("./mensajeria-modulos.js");
+    await enviarFacturaChat(c.empresaId, c.id, c.enviarAConversacionId).catch((err) =>
+      console.error(`[facturacion] Factura emitida, pero no se pudo enviar por el chat: ${err instanceof Error ? err.message : err}`)
+    );
+  }
+}
+
+/** Revisa en TFactura los comprobantes que esperan la validación de la DIAN. */
+async function revisarValidando() {
+  const lista = await prisma.comprobanteElectronico.findMany({
+    where: { estado: "VALIDANDO", proximoIntento: { lte: new Date() }, movimientoId: { not: null } },
+    take: 20,
+  });
+  for (const c of lista) {
+    const r = await completarResultado(c.empresaId, {
+      movimientoId: c.movimientoId,
+      numero: c.numero,
+      cufe: c.cufe,
+      urlPdf: c.urlPdf,
+      total: c.total != null ? Number(c.total) : null,
+      estado: "VALIDANDO",
+    });
+    await prisma.comprobanteElectronico.update({ where: { id: c.id }, data: { intentos: { increment: 1 } } });
+    await aplicarResultado({ ...c, intentos: c.intentos + 1 }, r);
   }
 }
 
@@ -405,6 +470,13 @@ async function enviarNotaCredito(c: { empresaId: string; ventaId: string; devolu
     where: { ventaId: c.ventaId, tipo: "FACTURA", estado: "EMITIDA" },
   });
   if (!factura?.movimientoId) throw new ErrorTFactura(ESPERA_FACTURA, true);
+  const configTF = await configuracionEmpresa(c.empresaId, credenciales);
+  if (!configTF.puedeNotasCredito) {
+    throw new ErrorTFactura(
+      "Tu cuenta de TFactura todavía no tiene habilitadas las notas crédito. Pídele a TFactura que las active y luego reintenta.",
+      false
+    );
+  }
 
   const venta = await prisma.venta.findUniqueOrThrow({
     where: { id: c.ventaId },
@@ -459,6 +531,7 @@ async function revisarPendientes() {
     select: { id: true },
   });
   for (const p of pendientes) await procesarComprobante(p.id);
+  await revisarValidando();
 }
 
 export function iniciarFacturacionElectronica() {

@@ -13,7 +13,7 @@ interface Compra {
   total: number;
   metodoPago: string;
   productos: number;
-  factura: { id: string; estado: "PENDIENTE" | "ENVIANDO" | "EMITIDA" | "ERROR"; numero: string | null; tienePdf: boolean; error: string | null } | null;
+  factura: { id: string; estado: "PENDIENTE" | "ENVIANDO" | "VALIDANDO" | "EMITIDA" | "ERROR"; numero: string | null; tienePdf: boolean; error: string | null } | null;
 }
 
 interface Respuesta {
@@ -77,7 +77,7 @@ export function ComprasChat({
         </button>
       );
     }
-    if (f?.estado === "PENDIENTE" || f?.estado === "ENVIANDO") {
+    if (f?.estado === "PENDIENTE" || f?.estado === "ENVIANDO" || f?.estado === "VALIDANDO") {
       return (
         <button
           type="button"

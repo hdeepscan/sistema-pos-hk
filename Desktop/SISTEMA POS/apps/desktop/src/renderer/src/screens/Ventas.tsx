@@ -905,7 +905,7 @@ function DetalleVenta({
 interface ComprobanteVenta {
   id: string;
   tipo: "FACTURA" | "NOTA_CREDITO";
-  estado: "PENDIENTE" | "ENVIANDO" | "EMITIDA" | "ERROR";
+  estado: "PENDIENTE" | "ENVIANDO" | "VALIDANDO" | "EMITIDA" | "ERROR";
   numero: string | null;
   urlPdf: string | null;
   ultimoError: string | null;
@@ -935,7 +935,7 @@ function FacturaElectronicaVenta({ ventaId, refrescar }: { ventaId: string; refr
 
   // Mientras se envía a la DIAN, se revisa cada 5 segundos.
   useEffect(() => {
-    if (!comprobantes?.some((c) => c.estado === "PENDIENTE" || c.estado === "ENVIANDO")) return;
+    if (!comprobantes?.some((c) => c.estado === "PENDIENTE" || c.estado === "ENVIANDO" || c.estado === "VALIDANDO")) return;
     const t = setInterval(cargar, 5000);
     return () => clearInterval(t);
   }, [comprobantes, cargar]);
@@ -957,7 +957,13 @@ function FacturaElectronicaVenta({ ventaId, refrescar }: { ventaId: string; refr
   const factura = [...comprobantes].reverse().find((c) => c.tipo === "FACTURA");
   const notas = comprobantes.filter((c) => c.tipo === "NOTA_CREDITO");
   const textoEstado = (c: ComprobanteVenta) =>
-    c.estado === "EMITIDA" ? "emitida" : c.estado === "ERROR" ? "con error" : "enviándose a la DIAN...";
+    c.estado === "EMITIDA"
+      ? "emitida"
+      : c.estado === "ERROR"
+        ? "con error"
+        : c.estado === "VALIDANDO"
+          ? "la DIAN la está validando..."
+          : "enviándose a la DIAN...";
 
   return (
     <div className="fe-venta">
