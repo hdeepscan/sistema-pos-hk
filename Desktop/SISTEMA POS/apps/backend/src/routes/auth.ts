@@ -7,6 +7,8 @@ import { registrarAuditoria } from "../lib/auditoria.js";
 import { mensajeDeValidacion } from "../lib/errores.js";
 import { asegurarSucursalInicial } from "../lib/sucursal-inicial.js";
 import { esSuperAdmin } from "../lib/super-admin.js";
+import { validarCorreoNuevo } from "../lib/correos.js";
+import { bloqueadoPor, ipCliente, limpiarIntentos, sumarIntento } from "../lib/limite-intentos.js";
 
 function permisosDe(usuario: { rol: keyof typeof PERMISOS_POR_ROL; permisos: string[] }) {
   return usuario.permisos.length > 0 ? usuario.permisos : PERMISOS_POR_ROL[usuario.rol];
@@ -19,10 +21,15 @@ function normalizarEmail(email: unknown): string {
 }
 
 async function buscarUsuarioPorEmail(email: string, conEmpresa = false) {
-  return prisma.usuario.findFirst({
-    where: { email: { equals: normalizarEmail(email), mode: "insensitive" } },
-    include: conEmpresa ? { empresa: true } : undefined,
-  }) as any;
+  const correo = normalizarEmail(email);
+  const include = conEmpresa ? { empresa: true } : undefined;
+  // Primero el correo exacto (así se guardan ahora); si no, uno viejo guardado con mayúsculas.
+  return ((await prisma.usuario.findUnique({ where: { email: correo }, include })) ??
+    (await prisma.usuario.findFirst({
+      where: { email: { equals: correo, mode: "insensitive" } },
+      include,
+      orderBy: { creadoEn: "asc" },
+    }))) as any;
 }
 
 export async function authRoutes(app: FastifyInstance) {
@@ -57,14 +64,26 @@ export async function authRoutes(app: FastifyInstance) {
         });
       }
 
+      // Máximo 8 contraseñas equivocadas por correo y 40 por conexión cada 15 minutos.
+      const claveCorreo = `login:correo:${email}`;
+      const claveIp = `login:ip:${ipCliente(request)}`;
+      const espera = bloqueadoPor(claveCorreo, 8) ?? bloqueadoPor(claveIp, 40);
+      if (espera) {
+        return reply
+          .code(429)
+          .send({ error: `Demasiados intentos fallidos. Espera ${espera} minuto(s) o usa "¿Olvidaste tu contraseña?".` });
+      }
+      const fallo = () => {
+        sumarIntento(claveCorreo, 15 * 60_000);
+        sumarIntento(claveIp, 15 * 60_000);
+        return reply.code(401).send({ error: "Correo o contraseña incorrectos" });
+      };
+
       const usuario = await buscarUsuarioPorEmail(email, true);
-      if (!usuario) {
-        return reply.code(401).send({ error: "Correo o contraseña incorrectos" });
-      }
+      if (!usuario) return fallo();
       const ok = await verifyPassword(password, usuario.passwordHash);
-      if (!ok) {
-        return reply.code(401).send({ error: "Correo o contraseña incorrectos" });
-      }
+      if (!ok) return fallo();
+      limpiarIntentos(claveCorreo);
       // Con la contraseña correcta sí se dice por qué no puede entrar (antes decía "Credenciales
       // invalidas" y cambiar la contraseña no lo arreglaba).
       if (!usuario.activo) {
@@ -186,6 +205,16 @@ export async function authRoutes(app: FastifyInstance) {
   app.post("/auth/forgot-password", async (request, reply) => {
     try {
       const email = normalizarEmail((request.body as { email?: string })?.email);
+
+      // Máximo 3 correos de recuperación por dirección y 15 por conexión cada 15 minutos.
+      const claveCorreo = `olvido:correo:${email}`;
+      const claveIp = `olvido:ip:${ipCliente(request)}`;
+      const espera = bloqueadoPor(claveCorreo, 3) ?? bloqueadoPor(claveIp, 15);
+      if (espera) {
+        return reply.code(429).send({ error: `Ya enviamos varios correos. Revisa tu bandeja (y spam) o espera ${espera} minuto(s).` });
+      }
+      sumarIntento(claveCorreo, 15 * 60_000);
+      sumarIntento(claveIp, 15 * 60_000);
 
       const usuario = await buscarUsuarioPorEmail(email);
 
@@ -346,22 +375,21 @@ export async function authRoutes(app: FastifyInstance) {
             });
           }
 
-          if (nuevaPassword.length < 6) {
+          if (nuevaPassword.length < 8) {
             return reply.code(400).send({
-              error: "Nueva contraseña debe tener mínimo 6 caracteres",
+              error: "Nueva contraseña debe tener mínimo 8 caracteres",
             });
           }
         }
 
-        // Verificar si el nuevo email ya existe (si es diferente)
-        if (nuevoEmail && nuevoEmail !== usuario.email) {
-          const existeEmail = await prisma.usuario.findUnique({
-            where: { email: nuevoEmail },
-          });
-          if (existeEmail) {
-            return reply.code(409).send({
-              error: "El email ya está registrado",
-            });
+        // El correo nuevo se guarda normalizado y no puede repetir otro (ni el del dueño), aunque
+        // cambien las mayúsculas.
+        let emailFinal = usuario.email;
+        if (nuevoEmail !== undefined && nuevoEmail !== null && String(nuevoEmail).trim() !== "") {
+          if (String(nuevoEmail).trim().toLowerCase() !== usuario.email) {
+            const revision = await validarCorreoNuevo(nuevoEmail, usuario.id);
+            if (!revision.ok) return reply.code(revision.codigo).send({ error: revision.error });
+            emailFinal = revision.email;
           }
         }
 
@@ -369,7 +397,7 @@ export async function authRoutes(app: FastifyInstance) {
         const usuarioActualizado = await prisma.usuario.update({
           where: { id: request.user.usuarioId },
           data: {
-            email: nuevoEmail || usuario.email,
+            email: emailFinal,
             passwordHash: nuevaPassword
               ? await hashPassword(nuevaPassword)
               : usuario.passwordHash,

@@ -3,6 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { enviarEmailBienvenida } from "../services/emailService.js";
 import crypto from "crypto";
 import { acreditarPaquete, PAQUETES } from "../lib/facturacion.js";
+import { validarCorreoNuevo } from "../lib/correos.js";
 
 const prisma = new PrismaClient();
 
@@ -105,13 +106,17 @@ async function procesarUsuariosAdicionales(empresaId: string | null, datosRegist
   });
 
   const du = datosRegistro.datosUsuario;
-  if (du?.nombre && du?.email && du?.passwordHash) {
+  const correoDu = du?.email ? await validarCorreoNuevo(du.email) : null;
+  if (du?.email && correoDu && !correoDu.ok) {
+    console.error(`⚠️ No se creó el usuario adicional ${du.email}: ${correoDu.error}`);
+  }
+  if (du?.nombre && correoDu?.ok && du?.passwordHash) {
     try {
       await prisma.usuario.create({
         data: {
           empresaId,
           nombre: du.nombre,
-          email: du.email,
+          email: correoDu.email,
           passwordHash: du.passwordHash,
           rol: du.rol || "CAJERO",
           permisos: du.permisos || [],
@@ -132,8 +137,9 @@ async function crearEmpresaDesdeRegistro(referenciaPago: string, datosRegistro: 
   if (!empresaNombre || !adminNombre || !adminEmail || !adminPasswordHash) {
     throw new Error(`Datos de registro incompletos para ${referenciaPago}`);
   }
-  if (await prisma.usuario.findUnique({ where: { email: adminEmail } })) {
-    throw new Error(`El email ${adminEmail} ya está registrado (pago ${referenciaPago})`);
+  const correo = await validarCorreoNuevo(adminEmail);
+  if (!correo.ok) {
+    throw new Error(`El email ${adminEmail} no se puede usar: ${correo.error} (pago ${referenciaPago})`);
   }
 
   const tipoPlan = datosRegistro.tipoPlan || tipoPlanPago;
@@ -152,7 +158,7 @@ async function crearEmpresaDesdeRegistro(referenciaPago: string, datosRegistro: 
       data: {
         empresaId: nuevaEmpresa.id,
         nombre: adminNombre,
-        email: adminEmail,
+        email: correo.email,
         passwordHash: adminPasswordHash,
         rol: "ADMIN",
         activo: true,

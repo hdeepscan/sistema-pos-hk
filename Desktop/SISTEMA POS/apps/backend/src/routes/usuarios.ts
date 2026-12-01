@@ -5,6 +5,7 @@ import { hashPassword } from "../lib/password.js";
 import { registrarAuditoria } from "../lib/auditoria.js";
 import { mensajeDeValidacion } from "../lib/errores.js";
 import { enviarCorreoBienvenida } from "../utils/mailer.js";
+import { validarCorreoNuevo } from "../lib/correos.js";
 
 function permisosDe(usuario: { rol: keyof typeof PERMISOS_POR_ROL; permisos: string[] }) {
   return usuario.permisos.length > 0 ? usuario.permisos : PERMISOS_POR_ROL[usuario.rol];
@@ -35,8 +36,8 @@ export async function usuariosRoutes(app: FastifyInstance) {
     const parsed = CrearUsuarioSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: mensajeDeValidacion(parsed.error) });
 
-    const existente = await prisma.usuario.findUnique({ where: { email: parsed.data.email } });
-    if (existente) return reply.code(409).send({ error: "Ya existe un usuario con ese email" });
+    const correo = await validarCorreoNuevo(parsed.data.email);
+    if (!correo.ok) return reply.code(correo.codigo).send({ error: correo.error });
 
     // Validar límite de usuarios
     const empresa = await prisma.empresa.findUnique({
@@ -62,7 +63,7 @@ export async function usuariosRoutes(app: FastifyInstance) {
       data: {
         empresaId,
         nombre: parsed.data.nombre,
-        email: parsed.data.email,
+        email: correo.email,
         passwordHash,
         rol: parsed.data.rol,
         permisos: parsed.data.permisos ?? [],

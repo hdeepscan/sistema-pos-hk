@@ -9,6 +9,7 @@ import { crearLicenciaPagada, registrarPago } from "../services/licenseService.j
 import { hashPassword } from "../lib/password.js";
 import { permisosEfectivos } from "../middleware/authMiddleware.js";
 import { PERMISOS, PERMISOS_POR_ROL } from "@sistema-pos/shared";
+import { validarCorreoNuevo } from "../lib/correos.js";
 
 const prisma = new PrismaClient();
 
@@ -206,13 +207,12 @@ export async function crearCheckout(
       if (typeof password !== "string" || password.length < 8) {
         return reply.status(400).send({ error: "La contraseña debe tener al menos 8 caracteres" });
       }
-      if (await prisma.usuario.findUnique({ where: { email } })) {
-        return reply.status(409).send({ error: "Ya existe un usuario con ese email" });
-      }
+      const correo = await validarCorreoNuevo(email);
+      if (!correo.ok) return reply.status(correo.codigo).send({ error: correo.error });
       if (await prisma.empresa.findFirst({ where: { nombre: empresaNombre } })) {
         return reply.status(409).send({ error: "El nombre de la empresa ya está registrado" });
       }
-      userEmail = email;
+      userEmail = correo.email;
       userName = nombre;
       // En modo registro, generar un ID temporal para la empresa
       actualEmpresaId = `temp-${Date.now()}`;

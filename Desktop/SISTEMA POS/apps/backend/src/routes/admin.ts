@@ -3,6 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcrypt";
 import { construirCorreoAcceso, generarPasswordTemporal } from "../lib/email-bienvenida.js";
 import { esSuperAdmin } from "../lib/super-admin.js";
+import { validarCorreoNuevo } from "../lib/correos.js";
 
 const prisma = new PrismaClient();
 
@@ -138,9 +139,8 @@ export default async function adminRoutes(app: FastifyInstance) {
 
       const fechaVencimiento = new Date(hoy.getTime() + diasExpiracion * 24 * 60 * 60 * 1000);
 
-      if (await prisma.usuario.findUnique({ where: { email: emailAdmin } })) {
-        return reply.code(409).send({ error: "Ya existe un usuario con ese email" });
-      }
+      const correo = await validarCorreoNuevo(emailAdmin);
+      if (!correo.ok) return reply.code(correo.codigo).send({ error: correo.error });
 
       const planSuscripcion =
         tipoLicencia === "prueba" ? "TRIAL_5D"
@@ -165,7 +165,7 @@ export default async function adminRoutes(app: FastifyInstance) {
 
         const usuario = await tx.usuario.create({
           data: {
-            email: emailAdmin,
+            email: correo.email,
             nombre: nombreAdmin,
             passwordHash: passwordHash,
             empresaId: empresa.id,

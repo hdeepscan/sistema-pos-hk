@@ -75,31 +75,8 @@ export default function Backups() {
       // En web, axios maneja mejor Blob que Uint8Array
       const blob = new Blob([bytes], { type: "application/sql" });
 
-      try {
-        // Intentar sin confirmación primero
-        await api.post("/backup/restaurar", blob, { headers: { "Content-Type": "application/sql" } });
-        setMensaje("Respaldo restaurado. Cierra sesion y vuelve a entrar para ver los datos restaurados.");
-      } catch (err: any) {
-        // Si es error 403 con requiresConfirmation, pedir confirmación extra
-        if (err.response?.status === 403 && err.response?.data?.requiresConfirmation) {
-          const confirmacionExtra = prompt(
-            `⚠️ RIESGO CRÍTICO:\n${err.response.data.error}\n\nEsta base de datos aloja MÚLTIPLES EMPRESAS.\nRestaurar un backup COMPLETO puede ELIMINAR datos de otros negocios.\n\nEscribe "ACEPTAR RIESGO" si entiendes y asumes este riesgo:`
-          );
-          if (confirmacionExtra !== "ACEPTAR RIESGO") {
-            setError("Restauración cancelada por el usuario");
-            setRestaurando(false);
-            return;
-          }
-
-          // Reintentar con confirmación
-          await api.post("/backup/restaurar", blob, {
-            headers: { "Content-Type": "application/sql", "X-Confirm-Restore": "true" },
-          });
-          setMensaje("✅ Respaldo restaurado (BD compartida). Cierra sesión y vuelve a entrar para ver los datos restaurados.");
-        } else {
-          throw err;
-        }
-      }
+      await api.post("/backup/restaurar", blob, { headers: { "Content-Type": "application/sql" } });
+      setMensaje("Respaldo restaurado. Cierra sesion y vuelve a entrar para ver los datos restaurados.");
     } catch (err: any) {
       setError(mensajeError(err, "No se pudo restaurar el respaldo"));
     } finally {

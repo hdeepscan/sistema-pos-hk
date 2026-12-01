@@ -51,11 +51,17 @@ export async function mensajeriaCallbackRoutes(app: FastifyInstance) {
     const a = await prisma.adjuntoMensajeria.findUnique({ where: { id } });
     if (!a) return reply.code(404).send();
     const datos = Buffer.from(a.datos);
-    reply.header("Content-Type", a.mime);
+    // Solo fotos, audios, videos y PDF se muestran en el navegador. Lo que llega de clientes por
+    // WhatsApp/Messenger trae el tipo que ellos digan: un HTML o SVG abierto aquí podría ejecutar
+    // código dentro de CENTRALA, así que cualquier otro tipo se descarga como archivo.
+    const mimeSeguro = /^(image\/(jpeg|png|webp|gif)|audio\/[\w.+-]+|video\/(mp4|3gpp|webm|quicktime)|application\/pdf)$/i.test(a.mime);
+    reply.header("Content-Type", mimeSeguro ? a.mime : "application/octet-stream");
     reply.header("Cache-Control", "private, max-age=31536000, immutable");
     reply.header("Accept-Ranges", "bytes");
     reply.header("X-Content-Type-Options", "nosniff");
-    if (a.nombre) reply.header("Content-Disposition", `inline; filename="${a.nombre.replace(/[^\w.\- ]/g, "_")}"`);
+    const nombreArchivo = (a.nombre ?? "archivo").replace(/[^\w.\- ]/g, "_");
+    if (!mimeSeguro) reply.header("Content-Disposition", `attachment; filename="${nombreArchivo}"`);
+    else if (a.nombre) reply.header("Content-Disposition", `inline; filename="${nombreArchivo}"`);
     // Safari necesita poder pedir partes del audio para reproducirlo.
     const rango = /^bytes=(\d*)-(\d*)$/.exec(String(request.headers.range ?? ""));
     if (rango && (rango[1] || rango[2])) {

@@ -45,6 +45,7 @@ import { iniciarPollerShopify } from "./lib/poller.js";
 import { facturacionRoutes } from "./routes/facturacion.js";
 import { nominaRoutes } from "./routes/nomina.js";
 import { iniciarFacturacionElectronica } from "./lib/facturacion.js";
+import { revisarCorreoDueno } from "./lib/correos.js";
 import { iniciarBackupAutomatico } from "./lib/auto-backup.js";
 import { iniciarShopifyQueueWorker } from "./lib/shopify-queue-worker.js";
 // bodyLimit ampliado para permitir subir imagenes de producto en base64 y
@@ -216,6 +217,12 @@ try {
 initWebSocket(app.server);
 iniciarPollerShopify();
 iniciarFacturacionElectronica();
+void revisarCorreoDueno();
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  console.error(
+    "[seguridad] ⚠️⚠️ JWT_SECRET no está configurada o es muy corta: cualquiera podría fabricar sesiones. Configúrala en Railway con un valor largo y aleatorio."
+  );
+}
 iniciarBackupAutomatico();
 iniciarShopifyQueueWorker();
 app.log.info("✅ Shopify Queue Worker iniciado en segundo plano");
