@@ -80,6 +80,7 @@ type Ficha = {
     fechaPago: string | null;
     creado: string;
     usuariosAdicionales: number;
+    factura: { estado: string; numero: string | null; urlPdf: string | null; error: string | null } | null;
   }[];
   totalPagado: number;
   uso: {
@@ -516,6 +517,7 @@ export default function FichaCliente({
                         <small className={p.estado === "COMPLETADO" ? "fc-ok" : p.estado === "PENDIENTE" ? "" : "fc-mal"}>
                           {p.estado === "COMPLETADO" ? "Pagado" : p.estado === "PENDIENTE" ? "Pendiente" : p.estado === "FALLIDO" ? "Fallido" : "Reembolsado"}
                         </small>
+                        {p.estado === "COMPLETADO" && <FacturaCobro pago={p} onFacturar={() => ejecutar(() => api.post(`/admin/pagos/${p.id}/facturar`), "Factura solicitada. En unos segundos queda emitida.")} />}
                       </span>
                     </li>
                   ))}
@@ -544,6 +546,46 @@ export default function FichaCliente({
           </div>
         )}
       </div>
+    </>
+  );
+}
+
+function FacturaCobro({
+  pago,
+  onFacturar,
+}: {
+  pago: Ficha["pagos"][number];
+  onFacturar: () => void;
+}) {
+  const f = pago.factura;
+  if (f && f.estado === "EMITIDA") {
+    return (
+      <>
+        <br />
+        {f.urlPdf ? (
+          <a href={f.urlPdf} target="_blank" rel="noreferrer" className="fc-ok" style={{ fontSize: 12 }}>
+            Factura {f.numero ?? ""} ↗
+          </a>
+        ) : (
+          <small className="fc-ok">Factura {f.numero ?? "emitida"}</small>
+        )}
+      </>
+    );
+  }
+  if (f && ["PENDIENTE", "ENVIANDO", "VALIDANDO"].includes(f.estado)) {
+    return (
+      <>
+        <br />
+        <small>Factura en proceso…</small>
+      </>
+    );
+  }
+  return (
+    <>
+      <br />
+      <button type="button" className="fc-chip" style={{ fontSize: 11, marginTop: 4 }} title={f?.error ?? undefined} onClick={onFacturar}>
+        {f?.estado === "ERROR" ? "Reintentar factura" : "Facturar"}
+      </button>
     </>
   );
 }

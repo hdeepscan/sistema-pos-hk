@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { acreditarPaquete, PAQUETES } from "../lib/facturacion.js";
 import { validarCorreoNuevo } from "../lib/correos.js";
 import { calcularNuevoVencimiento } from "../lib/suscripcion.js";
+import { facturarCobroEnSegundoPlano } from "../lib/facturacion-centrala.js";
 
 const prisma = new PrismaClient();
 
@@ -58,6 +59,20 @@ async function procesarPagoAprobado(transaccion: any) {
   }
 
   try {
+    await aplicarPagoAprobado(pago, reference);
+  } catch (error) {
+    await prisma.pago.updateMany({
+      where: { referenciaPago: reference, estado: "COMPLETADO", transaccionId: id },
+      data: { estado: "PENDIENTE", transaccionId: null, fechaPago: null },
+    });
+    throw error;
+  }
+  // Factura electrónica de CENTRALA por este cobro (si su cuenta de TFactura está conectada).
+  facturarCobroEnSegundoPlano(pago.id);
+}
+
+async function aplicarPagoAprobado(pago: { empresaId: string | null; datosRegistro: string | null; referenciaPago: string; monto: unknown; tipoPlan: string }, reference: string) {
+  {
     const datosRegistro = pago.datosRegistro ? JSON.parse(pago.datosRegistro) : {};
 
     if (datosRegistro.tipoCompra === "FACTURACION_ELECTRONICA") {
@@ -91,12 +106,6 @@ async function procesarPagoAprobado(transaccion: any) {
     }
 
     await crearEmpresaDesdeRegistro(pago.referenciaPago, datosRegistro, pago.tipoPlan);
-  } catch (error) {
-    await prisma.pago.updateMany({
-      where: { referenciaPago: reference, estado: "COMPLETADO", transaccionId: id },
-      data: { estado: "PENDIENTE", transaccionId: null, fechaPago: null },
-    });
-    throw error;
   }
 }
 

@@ -135,7 +135,7 @@ export class ErrorFacturacion extends Error {
 export async function solicitarFacturaVenta(
   empresaId: string,
   ventaId: string,
-  opciones: { enviarAConversacionId?: string } = {}
+  opciones: { enviarAConversacionId?: string; sinPaquete?: boolean } = {}
 ) {
   const venta = await prisma.venta.findFirst({ where: { id: ventaId, empresaId }, select: { id: true } });
   if (!venta) throw new ErrorFacturacion("Venta no encontrada", 404);
@@ -165,7 +165,8 @@ export async function solicitarFacturaVenta(
     orderBy: { creadoEn: "desc" },
   });
   let paqueteId = fallido?.paqueteId ?? null;
-  if (!paqueteId) {
+  // sinPaquete: facturas propias de CENTRALA (sus cobros), que no descuentan de ningún paquete.
+  if (!paqueteId && !opciones.sinPaquete) {
     paqueteId = await consumirFactura(empresaId);
     if (!paqueteId) {
       throw new ErrorFacturacion("Se acabaron las facturas electrónicas. Compra una recarga para seguir facturando.", 402);
@@ -436,7 +437,9 @@ async function enviarFactura(empresaId: string, ventaId: string) {
   const lineas: Linea[] = venta.items
     .map((i) => ({
       codigo: i.producto?.sku ?? "LIBRE",
-      nombre: i.producto
+      nombre: i.descripcionLibre
+        ? i.descripcionLibre
+        : i.producto
         ? i.producto.varianteTitulo
           ? `${i.producto.nombre} (${i.producto.varianteTitulo})`
           : i.producto.nombre

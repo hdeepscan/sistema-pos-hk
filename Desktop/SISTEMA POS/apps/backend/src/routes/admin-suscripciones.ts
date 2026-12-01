@@ -13,6 +13,7 @@ import {
 import { saldoFacturacion } from "../lib/facturacion.js";
 import { enviarCorreo } from "../utils/mailer.js";
 import { URL_PLATAFORMA } from "../lib/email-bienvenida.js";
+import { facturarCobroCentrala, facturarCobroEnSegundoPlano, facturasDePagos } from "../lib/facturacion-centrala.js";
 
 // Panel de CENTRALA: control de la suscripción de cada negocio (indicadores, ficha del cliente,
 // cambio de plan, pagos manuales y recordatorios de renovación). Solo el dueño de la plataforma.
@@ -122,6 +123,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
         prisma.adminAuditoria.findMany({ where: { entidad_id: id }, orderBy: { fecha: "desc" }, take: 30 }),
         saldoFacturacion(id).catch(() => null),
       ]);
+    const facturas = await facturasDePagos(pagos.filter((p) => p.estado === "COMPLETADO").map((p) => p.id));
 
     return {
       id: empresa.id,
@@ -139,7 +141,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
         limiteUsuarios: empresa.limiteUsuarios,
       },
       usuarios,
-      pagos: pagos.map((p) => ({ ...p, monto: Number(p.monto) })),
+      pagos: pagos.map((p) => ({ ...p, monto: Number(p.monto), factura: facturas.get(p.id) ?? null })),
       totalPagado: pagos.filter((p) => p.estado === "COMPLETADO").reduce((a, p) => a + Number(p.monto), 0),
       uso: {
         ventasMes: ventasMes._count._all,
@@ -233,7 +235,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
     const nuevaFecha = calcularNuevoVencimiento(body.plan, empresa.fechaVencimiento);
     const ahora = new Date();
     const referencia = `MANUAL-${ahora.getTime()}-${randomBytes(3).toString("hex")}`;
-    await prisma.$transaction([
+    const [pagoCreado] = await prisma.$transaction([
       prisma.pago.create({
         data: {
           empresaId: id,
@@ -260,7 +262,20 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
       }),
     ]);
     await auditar(request, "PAGO_MANUAL", id, { plan: body.plan, monto, metodo, referencia: body.referencia ?? null, nuevaFecha });
+    facturarCobroEnSegundoPlano(pagoCreado.id);
     return { ok: true, fechaVencimiento: nuevaFecha };
+  });
+
+  // Facturar un cobro a mano: cobros hechos antes de conectar la cuenta de CENTRALA, o reintentar.
+  app.post("/pagos/:pagoId/facturar", guardias, async (request, reply) => {
+    const { pagoId } = request.params as { pagoId: string };
+    try {
+      const r = await facturarCobroCentrala(pagoId);
+      if (r.estado === "SIN_CONEXION" || r.estado === "OMITIDO") return reply.code(400).send({ error: r.motivo });
+      return r;
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : "No se pudo facturar el cobro" });
+    }
   });
 
   // Recordatorio de renovación por correo al administrador de cada negocio elegido.
