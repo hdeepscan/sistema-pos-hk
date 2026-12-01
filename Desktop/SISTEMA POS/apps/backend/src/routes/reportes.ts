@@ -1,10 +1,22 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 
+// Las fechas de los filtros son días de Colombia (UTC-5). Antes se tomaban en la hora del servidor
+// (UTC): el día empezaba a las 7 p. m. del día anterior y terminaba a las 7 p. m., así que las
+// ventas de la noche caían en el día equivocado o no salían.
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 function rangoFechas(desde?: string, hasta?: string) {
-  const fin = hasta ? new Date(`${hasta}T23:59:59.999`) : new Date();
-  const inicio = desde ? new Date(desde) : new Date(fin.getTime() - 30 * 24 * 60 * 60 * 1000);
+  let d = desde && FECHA.test(desde) ? desde : undefined;
+  let h = hasta && FECHA.test(hasta) ? hasta : undefined;
+  if (d && h && d > h) [d, h] = [h, d]; // si vienen al revés, se intercambian
+  const fin = h ? new Date(`${h}T23:59:59.999-05:00`) : new Date();
+  const inicio = d ? new Date(`${d}T00:00:00.000-05:00`) : new Date(fin.getTime() - 30 * 24 * 60 * 60 * 1000);
   return { inicio, fin };
+}
+
+/** Día de Colombia (AAAA-MM-DD) de una fecha. */
+function diaColombia(f: Date) {
+  return new Date(f.getTime() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 async function totalesEnRango(empresaId: string, sucursalId: string | undefined, inicio: Date, fin: Date, canal?: string) {
@@ -122,7 +134,7 @@ export async function reportesRoutes(app: FastifyInstance) {
 
     const porDia = new Map<string, number>();
     for (const venta of ventas) {
-      const dia = venta.fecha.toISOString().slice(0, 10);
+      const dia = diaColombia(venta.fecha);
       porDia.set(dia, (porDia.get(dia) ?? 0) + Number(venta.total));
     }
     const ventasPorDia = [...porDia.entries()]

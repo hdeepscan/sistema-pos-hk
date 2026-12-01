@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useSesionStore } from "../lib/store";
 import {
@@ -56,8 +56,20 @@ const COLORES = ["#22C55E", "#3B82F6", "#F59E0B", "#EF4444", "#8B5CF6", "#06B6D4
 function haceDias(dias: number) {
   const d = new Date();
   d.setDate(d.getDate() - dias);
-  return d.toISOString().slice(0, 10);
+  const mes = String(d.getMonth() + 1).padStart(2, "0");
+  const dia = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mes}-${dia}`;
 }
+
+const FECHA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
+
+const CANALES = [
+  { valor: "", nombre: "Todos" },
+  { valor: "POS", nombre: "Punto de venta" },
+  { valor: "SHOPIFY", nombre: "Tienda en línea (Shopify)" },
+  { valor: "WHATSAPP", nombre: "WhatsApp / redes" },
+  { valor: "OTRO", nombre: "Otro" },
+];
 
 const RANGOS = [
   { label: "7 días", dias: 7 },
@@ -206,18 +218,28 @@ export default function Reportes() {
   const [canal, setCanal] = useState("");
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const ultimaPeticion = useRef(0);
+
+  const fechasValidas = FECHA_VALIDA.test(desde) && FECHA_VALIDA.test(hasta);
+  const rangoAlReves = fechasValidas && desde > hasta;
 
   const cargar = useCallback(async () => {
+    // Mientras se escribe una fecha (incompleta) o el rango está al revés, no se consulta.
+    if (!FECHA_VALIDA.test(desde) || !FECHA_VALIDA.test(hasta) || desde > hasta) return;
+    const id = ++ultimaPeticion.current;
     setCargando(true);
+    setError(null);
     try {
       const { data } = await api.get<Resumen>("/reportes/resumen", {
         params: { desde, hasta, sucursalId: sucursalId || undefined, canal: canal || undefined },
       });
-      setResumen(data);
-    } catch (err) {
+      if (id === ultimaPeticion.current) setResumen(data);
+    } catch (err: any) {
       console.error("Error cargando reportes:", err);
+      if (id === ultimaPeticion.current) setError(err?.response?.data?.error || "No se pudieron cargar los reportes. Intenta de nuevo.");
     }
-    setCargando(false);
+    if (id === ultimaPeticion.current) setCargando(false);
   }, [desde, hasta, sucursalId, canal]);
 
   useEffect(() => {
@@ -229,16 +251,25 @@ export default function Reportes() {
     setHasta(haceDias(0));
   }
 
-  if (cargando || !resumen) {
+  if (!resumen) {
     return (
       <div style={{ textAlign: "center", padding: 60, color: "#94a3b8" }}>
-        <div style={{ fontSize: 18, marginBottom: 16 }}>⏳ Cargando dashboard...</div>
+        {error ? (
+          <>
+            <div style={{ fontSize: 16, marginBottom: 16, color: "#b91c1c" }}>{error}</div>
+            <button onClick={cargar} style={{ padding: "8px 16px", borderRadius: 6, border: "1px solid #E2E8F0", cursor: "pointer" }}>
+              Reintentar
+            </button>
+          </>
+        ) : (
+          <div style={{ fontSize: 18, marginBottom: 16 }}>⏳ Cargando dashboard...</div>
+        )}
       </div>
     );
   }
 
-  const margenBruto = resumen ? (resumen.utilidadBruta / resumen.totalVentas) * 100 : 0;
-  const margenNeto = resumen ? ((resumen.utilidadBruta - resumen.totalGastos) / resumen.totalVentas) * 100 : 0;
+  const margenBruto = resumen.totalVentas > 0 ? (resumen.utilidadBruta / resumen.totalVentas) * 100 : 0;
+  const margenNeto = resumen.totalVentas > 0 ? ((resumen.utilidadBruta - resumen.totalGastos) / resumen.totalVentas) * 100 : 0;
   const sparklineData = resumen.ventasPorDia.slice(-7).map((d) => ({ value: d.total }));
 
   // Preparar datos de métodos de pago (arreglando el problema de "total")
@@ -291,8 +322,8 @@ export default function Reportes() {
                     padding: 10,
                     fontSize: 13,
                     fontWeight: 600,
-                    background: desde === haceDias(r.dias) ? "#3B82F6" : "#F3F4F6",
-                    color: desde === haceDias(r.dias) ? "#fff" : "#1e293b",
+                    background: desde === haceDias(r.dias) && hasta === haceDias(0) ? "#3B82F6" : "#F3F4F6",
+                    color: desde === haceDias(r.dias) && hasta === haceDias(0) ? "#fff" : "#1e293b",
                     border: "none",
                     borderRadius: 6,
                     cursor: "pointer",
@@ -340,7 +371,38 @@ export default function Reportes() {
               ))}
             </select>
           </div>
+
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 600, color: "#64748b", display: "block", marginBottom: 8 }}>Canal</label>
+            <select
+              value={canal}
+              onChange={(e) => setCanal(e.target.value)}
+              style={{ width: "100%", padding: "8px 12px", borderRadius: 6, border: "1px solid #E2E8F0", fontSize: 13 }}
+            >
+              {CANALES.map((c) => (
+                <option key={c.valor} value={c.valor}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+        {(cargando || error || rangoAlReves) && (
+          <div
+            style={{
+              marginTop: 10,
+              fontSize: 13,
+              fontWeight: 600,
+              color: rangoAlReves || error ? "#b91c1c" : "#2563eb",
+            }}
+          >
+            {rangoAlReves
+              ? "La fecha \"Desde\" es posterior a \"Hasta\". Corrígela para ver el reporte."
+              : error
+                ? error
+                : "⏳ Actualizando…"}
+          </div>
+        )}
       </div>
 
       {/* KPIs - GRID SUPERIOR */}
