@@ -652,7 +652,7 @@ export function formatearVariante(varianteTitulo: string | null): string {
 export interface ParametrosNomina {
   salarioMinimo: number;
   auxilioTransporte: number;
-  horasMes: number; // jornada mensual para el valor de la hora (42 h/semana = 180)
+  horasMes: number; // jornada mensual para el valor de la hora: horas semanales × 5 (42 h/semana = 210)
   // Porcentaje adicional sobre la hora ordinaria (ej. 25 = +25%).
   extraDiurna: number;
   extraNocturna: number;
@@ -665,7 +665,7 @@ export interface ParametrosNomina {
 }
 
 export const PARAMETROS_POR_DEFECTO: Omit<ParametrosNomina, "salarioMinimo" | "auxilioTransporte"> = {
-  horasMes: 180,
+  horasMes: 210,
   extraDiurna: 25,
   extraNocturna: 75,
   recargoNocturno: 35,

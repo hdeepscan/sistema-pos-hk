@@ -1033,7 +1033,10 @@ function Parametros({ inicial, onGuardado }: { inicial: ParametrosNomina & { con
         <label>
           Horas laborales al mes (para el valor de la hora)
           <input {...n("horasMes")} required />
-          <small className="fe-nota">42 h semanales = 180 h al mes · 44 h = 188 · 46 h = 197</small>
+          <small className="fe-nota">Horas semanales × 5. Desde el 15 de julio de 2026 la jornada es de 42 h = 210 h al mes (44 h = 220 · 46 h = 230)</small>
+          {Number(f.horasMes) === 180 && (
+            <small className="error-text">⚠️ Antes sugeríamos 180, pero lo correcto con 42 h semanales es 210. Cámbialo y guarda.</small>
+          )}
         </label>
         <label className="msj-interruptor" style={{ alignSelf: "end" }}>
           <input type="checkbox" checked={f.exoneradaAportes} onChange={(e) => setF({ ...f, exoneradaAportes: e.target.checked })} />

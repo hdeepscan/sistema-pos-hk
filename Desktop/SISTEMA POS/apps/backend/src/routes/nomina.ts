@@ -169,7 +169,7 @@ export async function nominaRoutes(app: FastifyInstance) {
 
   app.get("/nomina/parametros", async (request) => {
     const p = await prisma.parametrosNomina.findUnique({ where: { empresaId: request.user.empresaId } });
-    return p ? { configurado: true, ...parametrosDto(p) } : { configurado: false, salarioMinimo: 0, auxilioTransporte: 0, ...PARAMETROS_POR_DEFECTO };
+    return p ? { configurado: true, ...parametrosDto(p) } : { configurado: false, salarioMinimo: 1750905, auxilioTransporte: 249095, ...PARAMETROS_POR_DEFECTO };
   });
 
   app.put("/nomina/parametros", async (request, reply) => {
