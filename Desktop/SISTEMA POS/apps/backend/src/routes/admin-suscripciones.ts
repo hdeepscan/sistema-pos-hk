@@ -13,7 +13,7 @@ import {
 import { saldoFacturacion } from "../lib/facturacion.js";
 import { enviarCorreo } from "../utils/mailer.js";
 import { URL_PLATAFORMA } from "../lib/email-bienvenida.js";
-import { facturarCobroCentrala, facturarCobroEnSegundoPlano, facturasDePagos } from "../lib/facturacion-centrala.js";
+import { facturarCobroCentrala, facturarCobroEnSegundoPlano, facturasDePagos, negocioCentrala } from "../lib/facturacion-centrala.js";
 
 // Panel de CENTRALA: control de la suscripción de cada negocio (indicadores, ficha del cliente,
 // cambio de plan, pagos manuales y recordatorios de renovación). Solo el dueño de la plataforma.
@@ -41,7 +41,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
     const ahora = new Date();
     const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
     const inicioMesAnterior = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
-    const [empresas, pagosMes, pagosMesAnterior, ventasMes] = await Promise.all([
+    const [empresas, pagosMes, pagosMesAnterior, ventasMes, emisor] = await Promise.all([
       prisma.empresa.findMany({
         select: { activo: true, planSuscripcion: true, fechaVencimiento: true, bloqueada_por_admin: true, fechaRegistro: true },
       }),
@@ -54,6 +54,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
         _sum: { monto: true },
       }),
       prisma.venta.aggregate({ where: { fecha: { gte: inicioMes } }, _count: { _all: true }, _sum: { total: true } }),
+      negocioCentrala().catch(() => null),
     ]);
 
     const conteo: Record<string, number> = { activa: 0, prueba: 0, por_vencer: 0, vencida: 0, bloqueada: 0, sin_vencimiento: 0 };
@@ -73,6 +74,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
       ingresosMesAnterior: Number(pagosMesAnterior._sum.monto ?? 0),
       ingresosPorTipo,
       ventasPlataformaMes: { cantidad: ventasMes._count._all, total: Number(ventasMes._sum.total ?? 0) },
+      emisorFacturas: emisor ? { nombre: emisor.nombre, conectado: emisor.conectado } : null,
     };
   });
 

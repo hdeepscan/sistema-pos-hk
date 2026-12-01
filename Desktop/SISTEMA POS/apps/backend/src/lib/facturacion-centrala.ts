@@ -18,12 +18,48 @@ import { NOMBRE_PLAN } from "./suscripcion.js";
 const SKU_SUSCRIPCION = "CENTRALA-SAAS";
 const SKU_PAQUETE_FE = "CENTRALA-FE";
 
-/** El negocio del dueño de la plataforma (el que emite las facturas de CENTRALA). */
-async function negocioCentrala() {
+// Nombre del negocio que emite las facturas de CENTRALA (la empresa real, CENTRALA COLOMBIA S.A.S.).
+const NOMBRE_EMISOR = /^\s*centrala\s+colombia\s+s\.?\s*a\.?\s*s\.?\s*$/i;
+
+/**
+ * El negocio que emite las facturas de CENTRALA. En orden:
+ * 1. La variable CENTRALA_EMPRESA_FACTURADORA_ID en Railway (id del negocio), si existe.
+ * 2. El negocio llamado "CENTRALA COLOMBIA SAS".
+ * 3. El negocio del dueño de la plataforma.
+ */
+export async function negocioCentrala() {
+  let empresaId: string | null = null;
+  const fijo = process.env.CENTRALA_EMPRESA_FACTURADORA_ID?.trim();
+  if (fijo && (await prisma.empresa.findUnique({ where: { id: fijo }, select: { id: true } }))) empresaId = fijo;
+  if (!empresaId) {
+    const candidatas = await prisma.empresa.findMany({
+      where: { nombre: { contains: "centrala", mode: "insensitive" } },
+      select: { id: true, nombre: true },
+      orderBy: { fechaRegistro: "asc" },
+    });
+    empresaId = candidatas.find((e) => NOMBRE_EMISOR.test(e.nombre))?.id ?? null;
+  }
   const dueno = await prisma.usuario.findUnique({ where: { email: CORREO_DUENO }, select: { id: true, empresaId: true } });
-  if (!dueno) return null;
-  const config = await prisma.facturacionConfig.findUnique({ where: { empresaId: dueno.empresaId }, select: { activo: true } });
-  return { usuarioId: dueno.id, empresaId: dueno.empresaId, conectado: !!config?.activo };
+  if (!empresaId) empresaId = dueno?.empresaId ?? null;
+  if (!empresaId) return null;
+
+  // Usuario que figura como vendedor: el dueño si es de ese negocio, si no su primer administrador.
+  const usuario =
+    dueno?.empresaId === empresaId
+      ? { id: dueno.id }
+      : await prisma.usuario.findFirst({ where: { empresaId, rol: "ADMIN" }, orderBy: { creadoEn: "asc" }, select: { id: true } });
+  if (!usuario) return null;
+  const [config, empresa] = await Promise.all([
+    prisma.facturacionConfig.findUnique({ where: { empresaId }, select: { activo: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nombre: true } }),
+  ]);
+  return {
+    usuarioId: usuario.id,
+    empresaId,
+    nombre: empresa?.nombre ?? "",
+    conectado: !!config?.activo,
+    duenoEmpresaId: dueno?.empresaId ?? null,
+  };
 }
 
 async function productoCentrala(empresaId: string, sku: string, nombre: string, iva: number) {
@@ -72,8 +108,12 @@ export async function facturarCobroCentrala(pagoId: string): Promise<ResultadoCo
 
   const centrala = await negocioCentrala();
   if (!centrala) return { estado: "OMITIDO", motivo: "No existe el usuario del dueño de la plataforma" };
-  if (centrala.empresaId === pago.empresaId) return { estado: "OMITIDO", motivo: "Pago del propio negocio de CENTRALA" };
-  if (!centrala.conectado) return { estado: "SIN_CONEXION", motivo: "CENTRALA aún no tiene su cuenta de TFactura conectada" };
+  if (centrala.empresaId === pago.empresaId || centrala.duenoEmpresaId === pago.empresaId) {
+    return { estado: "OMITIDO", motivo: "Pago de un negocio propio de CENTRALA" };
+  }
+  if (!centrala.conectado) {
+    return { estado: "SIN_CONEXION", motivo: `${centrala.nombre || "CENTRALA"} aún no tiene su cuenta de TFactura conectada` };
+  }
 
   const uuid = `pago-${pago.id}`;
   const previa = await prisma.venta.findUnique({ where: { clienteUuid: uuid }, select: { id: true } });

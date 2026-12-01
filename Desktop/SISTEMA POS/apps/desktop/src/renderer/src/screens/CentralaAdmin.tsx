@@ -44,6 +44,7 @@ interface Resumen {
   pagosMes: number;
   ingresosMesAnterior: number;
   ventasPlataformaMes: { cantidad: number; total: number };
+  emisorFacturas: { nombre: string; conectado: boolean } | null;
 }
 
 type Filtro = "todos" | Cliente["estado"] | "inactivos";
@@ -691,6 +692,8 @@ const styles = `
   }
 
   .adm-kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .adm-emisor { margin-top: -8px; padding: 12px 16px; border-radius: 12px; background: #fef3c7; color: #78350f; font-size: 14px; }
+  .adm-emisor.ok { background: #dcfce7; color: #14532d; }
   .kpi-click { text-align: left; cursor: pointer; font: inherit; }
   .kpi-click:hover { border-color: #3b82f6; transform: translateY(-2px); }
   .kpi-alerta .kpi-value { color: #d97706; }
@@ -1276,6 +1279,14 @@ export default function CentralaAdmin() {
               <div className="kpi-subtitle">{resumen ? pesos(resumen.ventasPlataformaMes.total) : ""}</div>
             </div>
           </div>
+          {resumen?.emisorFacturas && (
+            <div className={`adm-emisor ${resumen.emisorFacturas.conectado ? "ok" : ""}`}>
+              {resumen.emisorFacturas.conectado ? "✅" : "⚠️"} Tus cobros se facturan desde <strong>{resumen.emisorFacturas.nombre}</strong>
+              {resumen.emisorFacturas.conectado
+                ? " · cada pago genera su factura electrónica."
+                : " · aún no tiene su cuenta de TFactura conectada. Conéctala en Facturación electrónica para que cada pago se facture solo."}
+            </div>
+          )}
         </div>
 
         {/* Clientes Section */}
