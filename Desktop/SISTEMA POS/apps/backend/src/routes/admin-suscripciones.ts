@@ -33,6 +33,11 @@ async function auditar(request: FastifyRequest, accion: string, empresaId: strin
   });
 }
 
+function avisar<T>(nombre: string, err: unknown, valor: T): T {
+  console.error(`[admin] No se pudo calcular "${nombre}":`, err instanceof Error ? err.message : err);
+  return valor;
+}
+
 export async function adminSuscripcionesRoutes(app: FastifyInstance) {
   const guardias = { preHandler: [app.authenticate, verificarSuperAdmin] };
 
@@ -45,15 +50,21 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
       prisma.empresa.findMany({
         select: { activo: true, planSuscripcion: true, fechaVencimiento: true, bloqueada_por_admin: true, fechaRegistro: true },
       }),
-      prisma.pago.findMany({
-        where: { estado: "COMPLETADO", fechaPago: { gte: inicioMes } },
-        select: { monto: true, tipoPlan: true },
-      }),
-      prisma.pago.aggregate({
-        where: { estado: "COMPLETADO", fechaPago: { gte: inicioMesAnterior, lt: inicioMes } },
-        _sum: { monto: true },
-      }),
-      prisma.venta.aggregate({ where: { fecha: { gte: inicioMes } }, _count: { _all: true }, _sum: { total: true } }),
+      prisma.pago
+        .findMany({
+          where: { estado: "COMPLETADO", fechaPago: { gte: inicioMes } },
+          select: { monto: true, tipoPlan: true },
+        })
+        .catch((err) => avisar("pagos del mes", err, [] as any[])),
+      prisma.pago
+        .aggregate({
+          where: { estado: "COMPLETADO", fechaPago: { gte: inicioMesAnterior, lt: inicioMes } },
+          _sum: { monto: true },
+        })
+        .catch((err) => avisar("pagos del mes pasado", err, { _sum: { monto: 0 } } as any)),
+      prisma.venta
+        .aggregate({ where: { fecha: { gte: inicioMes } }, _count: { _all: true }, _sum: { total: true } })
+        .catch((err) => avisar("ventas del mes", err, { _count: { _all: 0 }, _sum: { total: 0 } } as any)),
       negocioCentrala().catch(() => null),
     ]);
 
@@ -69,7 +80,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
       // Pagan: activos y por vencer (y los que no tienen fecha, que son cuentas antiguas)
       pagando: conteo.activa + conteo.por_vencer,
       nuevosMes: empresas.filter((e) => e.fechaRegistro >= inicioMes).length,
-      ingresosMes: pagosMes.reduce((a, p) => a + Number(p.monto), 0),
+      ingresosMes: (pagosMes as { monto: unknown }[]).reduce((a: number, p) => a + Number(p.monto), 0),
       pagosMes: pagosMes.length,
       ingresosMesAnterior: Number(pagosMesAnterior._sum.monto ?? 0),
       ingresosPorTipo,

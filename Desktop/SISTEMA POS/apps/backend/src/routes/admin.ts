@@ -10,6 +10,16 @@ import { diasRestantes, estadoSuscripcion, NOMBRE_PLAN, sumarDias } from "../lib
 const prisma = new PrismaClient();
 
 // 🔐 Middleware: Verificar Super Admin
+/** Ejecuta una consulta secundaria; si falla, lo registra y devuelve una lista vacía. */
+async function tolerante<T>(nombre: string, consulta: Promise<T[]>): Promise<T[]> {
+  try {
+    return await consulta;
+  } catch (err) {
+    console.error(`[admin] No se pudo calcular "${nombre}":`, err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+
 export const verificarSuperAdmin = async (request: FastifyRequest, reply: FastifyReply) => {
   try {
     // El JWT fue verificado por app.authenticate, así que request.user debe existir
@@ -80,15 +90,19 @@ export default async function adminRoutes(app: FastifyInstance) {
           },
           orderBy: { fechaRegistro: "desc" },
         }),
-        prisma.venta.groupBy({ by: ["empresaId"], where: { fecha: { gte: inicioMes } }, _count: { _all: true }, _sum: { total: true } }),
-        prisma.venta.groupBy({ by: ["empresaId"], _max: { fecha: true } }),
-        prisma.pago.groupBy({
-          by: ["empresaId"],
-          where: { estado: "COMPLETADO", empresaId: { not: null } },
-          _sum: { monto: true },
-          _max: { fechaPago: true },
-        }),
-        prisma.usuario.groupBy({ by: ["empresaId"], where: { activo: true }, _count: { _all: true } }),
+        // Datos de uso: si alguno falla, la lista igual se muestra (esa columna queda en cero).
+        tolerante("ventas del mes", prisma.venta.groupBy({ by: ["empresaId"], where: { fecha: { gte: inicioMes } }, _count: { _all: true }, _sum: { total: true } })),
+        tolerante("última venta", prisma.venta.groupBy({ by: ["empresaId"], _max: { fecha: true } })),
+        tolerante(
+          "pagos",
+          prisma.pago.groupBy({
+            by: ["empresaId"],
+            where: { estado: "COMPLETADO", empresaId: { not: null } },
+            _sum: { monto: true },
+            _max: { fechaPago: true },
+          })
+        ),
+        tolerante("usuarios", prisma.usuario.groupBy({ by: ["empresaId"], where: { activo: true }, _count: { _all: true } })),
       ]);
       const porEmpresa = <T extends { empresaId: string | null }>(filas: T[]) => new Map(filas.map((f) => [f.empresaId, f]));
       const mVentasMes = porEmpresa(ventasMes);
@@ -125,7 +139,8 @@ export default async function adminRoutes(app: FastifyInstance) {
       reply.send(clientesFormateados);
     } catch (error) {
       console.error("Error listando clientes:", error);
-      reply.code(500).send({ error: "Error listando clientes" });
+      // Solo el dueño ve este panel: se muestra la causa para poder corregirla.
+      reply.code(500).send({ error: `Error listando clientes: ${(error as any)?.message?.slice(0, 300) ?? "desconocido"}` });
     }
   });
 
