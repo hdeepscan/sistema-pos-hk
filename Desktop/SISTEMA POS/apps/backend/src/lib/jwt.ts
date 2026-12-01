@@ -3,6 +3,13 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Permiso, RolUsuario } from "@sistema-pos/shared";
 import { PERMISOS_POR_ROL } from "@sistema-pos/shared";
 import { prisma } from "./prisma.js";
+import { esSuperAdmin } from "./super-admin.js";
+import { estaVencida } from "./suscripcion.js";
+
+// Con la suscripción vencida el negocio queda en "solo consulta": puede entrar y ver su
+// información, pero no vender ni modificar nada, salvo lo necesario para renovar.
+const METODOS_LECTURA = new Set(["GET", "HEAD", "OPTIONS"]);
+const RUTAS_PERMITIDAS_VENCIDA = ["/auth/", "/pagos/", "/checkout/", "/usuarios/perfil"];
 
 export interface JwtPayload {
   usuarioId: string;
@@ -56,10 +63,37 @@ export async function registerJwt(app: FastifyInstance) {
 
     const usuario = await prisma.usuario.findUnique({
       where: { id: request.user.usuarioId },
-      select: { activo: true, rol: true, permisos: true, empresa: { select: { activo: true } } },
+      select: {
+        activo: true,
+        rol: true,
+        permisos: true,
+        email: true,
+        empresa: { select: { activo: true, fechaVencimiento: true, bloqueada_por_admin: true, razon_bloqueo: true } },
+      },
     });
     if (!usuario || !usuario.activo || !usuario.empresa.activo) {
       return reply.code(401).send({ error: "Usuario inactivo o no encontrado" });
+    }
+
+    // El dueño de la plataforma nunca queda bloqueado (necesita el panel para administrar).
+    if (!esSuperAdmin(usuario)) {
+      // Bloqueo desde el panel de CENTRALA: antes solo se marcaba y el negocio seguía entrando.
+      if (usuario.empresa.bloqueada_por_admin) {
+        return reply.code(401).send({
+          error: `La cuenta de tu negocio está suspendida${usuario.empresa.razon_bloqueo ? `: ${usuario.empresa.razon_bloqueo}` : ""}. Comunícate con CENTRALA.`,
+          codigo: "EMPRESA_BLOQUEADA",
+        });
+      }
+      if (estaVencida(usuario.empresa.fechaVencimiento) && !METODOS_LECTURA.has(request.method)) {
+        const ruta = request.url.replace(/^\/api(?=\/)/, "");
+        if (!RUTAS_PERMITIDAS_VENCIDA.some((r) => ruta.startsWith(r))) {
+          return reply.code(402).send({
+            error: "Tu suscripción venció. Puedes consultar tu información, pero para vender o hacer cambios debes renovar tu plan.",
+            codigo: "SUSCRIPCION_VENCIDA",
+            fechaVencimiento: usuario.empresa.fechaVencimiento,
+          });
+        }
+      }
     }
 
     request.user.rol = usuario.rol;

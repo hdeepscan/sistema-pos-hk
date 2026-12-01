@@ -4,6 +4,7 @@ import { enviarEmailBienvenida } from "../services/emailService.js";
 import crypto from "crypto";
 import { acreditarPaquete, PAQUETES } from "../lib/facturacion.js";
 import { validarCorreoNuevo } from "../lib/correos.js";
+import { calcularNuevoVencimiento } from "../lib/suscripcion.js";
 
 const prisma = new PrismaClient();
 
@@ -74,12 +75,15 @@ async function procesarPagoAprobado(transaccion: any) {
 
     const esRenovacion = !!pago.empresaId && !pago.empresaId.startsWith("temp-");
     if (esRenovacion) {
+      // Si renueva antes de vencer, los días que le quedaban se conservan.
+      const actual = await prisma.empresa.findUnique({ where: { id: pago.empresaId! }, select: { fechaVencimiento: true } });
       await prisma.empresa.update({
         where: { id: pago.empresaId! },
         data: {
           planSuscripcion: pago.tipoPlan,
           plan: pago.tipoPlan,
-          fechaVencimiento: calcularFechaVencimiento(pago.tipoPlan),
+          tipo_licencia: pago.tipoPlan,
+          fechaVencimiento: calcularNuevoVencimiento(pago.tipoPlan, actual?.fechaVencimiento),
           estado: "activa",
         },
       });

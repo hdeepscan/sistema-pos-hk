@@ -4,20 +4,49 @@ import { api } from "../lib/api";
 import { useSesionStore } from "../lib/store";
 import { electronAPI } from "../lib/electron-api";
 import { Pagination } from "../components/Pagination";
+import FichaCliente, { NOMBRE_ESTADO, fecha, pesos, textoDias } from "../components/admin/FichaCliente";
+import { exportarExcel } from "../lib/export";
 
 interface Cliente {
   id: string;
   nombre: string;
-  estado: string;
-  tipo_licencia: string;
-  dias_restantes: number;
+  estado: "activa" | "prueba" | "por_vencer" | "vencida" | "bloqueada" | "sin_vencimiento";
+  plan: string;
+  plan_nombre: string;
+  dias_restantes: number | null;
+  usuario_admin_id: string | null;
   email_admin: string;
   nombre_admin: string;
   fecha_creacion: string;
-  fecha_vencimiento: string;
+  fecha_vencimiento: string | null;
   bloqueada_por_admin: boolean;
   razon_bloqueo?: string;
+  usuarios_activos: number;
+  limite_usuarios: number;
+  ventas_mes: number;
+  ventas_mes_total: number;
+  ultima_venta: string | null;
+  total_pagado: number;
+  ultimo_pago: string | null;
 }
+
+interface Resumen {
+  totalClientes: number;
+  activa: number;
+  prueba: number;
+  por_vencer: number;
+  vencida: number;
+  bloqueada: number;
+  sin_vencimiento: number;
+  pagando: number;
+  nuevosMes: number;
+  ingresosMes: number;
+  pagosMes: number;
+  ingresosMesAnterior: number;
+  ventasPlataformaMes: { cantidad: number; total: number };
+}
+
+type Filtro = "todos" | Cliente["estado"] | "inactivos";
 
 interface AuditLog {
   id: string;
@@ -661,7 +690,75 @@ const styles = `
     margin-top: 8px;
   }
 
+  .adm-kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .kpi-click { text-align: left; cursor: pointer; font: inherit; }
+  .kpi-click:hover { border-color: #3b82f6; transform: translateY(-2px); }
+  .kpi-alerta .kpi-value { color: #d97706; }
+  .kpi-peligro .kpi-value { color: #dc2626; }
+  .search-bar { flex-wrap: wrap; }
+  .search-input { min-width: 220px; }
+  .adm-orden { width: auto; min-width: 170px; }
+  .adm-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 20px; }
+  .adm-filtro {
+    border: 1px solid #e2e8f0; background: #fff; color: #334155; border-radius: 999px;
+    padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .adm-filtro span { background: #f1f5f9; border-radius: 999px; padding: 1px 7px; margin-left: 4px; font-size: 12px; }
+  .adm-filtro.on { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .adm-filtro.on span { background: rgba(255,255,255,.25); }
+  .fila-cliente { cursor: pointer; }
+  .fila-cliente:hover td { background: #f8fafc; }
+  .celda-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
+  .estado-activa { background: rgba(34,197,94,.15); color: #15803d; }
+  .estado-prueba { background: rgba(59,130,246,.15); color: #1d4ed8; }
+  .estado-por_vencer { background: rgba(245,158,11,.18); color: #b45309; }
+  .estado-vencida { background: rgba(239,68,68,.15); color: #b91c1c; }
+  .estado-bloqueada { background: #0f172a; color: #fff; }
+  .estado-sin_vencimiento { background: #f1f5f9; color: #475569; }
+
+  .fc-drawer { width: 620px; max-width: 100%; }
+  .fc-sub { font-size: 13px; color: #64748b; margin-top: 2px; }
+  .fc-aviso { margin: 12px 24px 0; padding: 10px 14px; border-radius: 10px; background: #dcfce7; color: #166534; font-weight: 600; font-size: 14px; }
+  .fc-estado { border-radius: 14px; padding: 16px; margin-bottom: 14px; background: #f1f5f9; }
+  .fc-estado-activa { background: #dcfce7; }
+  .fc-estado-prueba { background: #dbeafe; }
+  .fc-estado-por_vencer { background: #fef3c7; }
+  .fc-estado-vencida, .fc-estado-bloqueada { background: #fee2e2; }
+  .fc-estado-titulo { font-weight: 700; font-size: 16px; color: #0f172a; }
+  .fc-estado-texto { font-size: 14px; color: #334155; margin-top: 4px; }
+  .fc-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .fc-acciones button { padding: 8px 12px; font-size: 13px; }
+  .fc-peligro { color: #dc2626 !important; }
+  .fc-form { display: flex; flex-direction: column; gap: 10px; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 16px; background: #f8fafc; }
+  .fc-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: #334155; flex: 1; min-width: 0; }
+  .fc-form .form-input, .fc-form .form-select { width: 100%; box-sizing: border-box; }
+  .fc-fila { display: flex; gap: 10px; }
+  .fc-ayuda { margin: 0; font-size: 13px; color: #475569; }
+  .fc-chips { display: flex; gap: 6px; }
+  .fc-chip { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 4px 12px; cursor: pointer; font-weight: 600; }
+  .fc-chip.on { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .fc-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e2e8f0; margin: 8px 0 14px; overflow-x: auto; }
+  .fc-tab { background: none; border: none; padding: 10px 12px; font-weight: 600; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .fc-tab.on { color: #2563eb; border-bottom-color: #2563eb; }
+  .fc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .fc-dato { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; }
+  .fc-dato-titulo { font-size: 12px; color: #64748b; font-weight: 600; }
+  .fc-dato-valor { font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+  .fc-dato-detalle { font-size: 12px; color: #475569; }
+  .fc-h4 { margin: 18px 0 8px; font-size: 14px; color: #0f172a; }
+  .fc-lista { list-style: none; margin: 0; padding: 0; }
+  .fc-lista li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+  .fc-lista li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .fc-lista small { color: #64748b; }
+  .fc-der { text-align: right; white-space: nowrap; }
+  .fc-ok { color: #15803d !important; font-weight: 600; }
+  .fc-mal { color: #b91c1c !important; font-weight: 600; }
+  .fc-vacio { text-align: center; color: #94a3b8; padding: 24px 0; }
+
   @media (max-width: 768px) {
+    .fc-fila { flex-direction: column; }
+    .fc-grid { grid-template-columns: 1fr 1fr; }
+    .clients-table { display: block; overflow-x: auto; }
     .admin-header {
       flex-direction: column;
       align-items: flex-start;
@@ -698,6 +795,11 @@ export default function CentralaAdmin() {
   const [emailFormData, setEmailFormData] = useState({ tipoPlantilla: "BIENVENIDA", asunto: "", mensaje: "" });
   const [enviadoCorreo, setEnviadoCorreo] = useState(false);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [orden, setOrden] = useState<"vencimiento" | "recientes" | "nombre" | "ventas" | "pagado">("vencimiento");
+  const [fichaId, setFichaId] = useState<string | null>(null);
+  const [enviandoRecordatorios, setEnviandoRecordatorios] = useState(false);
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -728,8 +830,11 @@ export default function CentralaAdmin() {
     setCargando(true);
     setError(null);
     try {
-      const { data } = await api.get("/admin/clientes");
-      console.log("✅ Clientes cargados:", data);
+      const [{ data }, res] = await Promise.all([
+        api.get("/admin/clientes"),
+        api.get("/admin/resumen").catch(() => null),
+      ]);
+      if (res) setResumen(res.data);
       // El backend devuelve un array directamente, no un objeto con propiedad 'clientes'
       setClientes(Array.isArray(data) ? data : []);
     } catch (err: any) {
@@ -753,7 +858,15 @@ export default function CentralaAdmin() {
   async function cargarAuditoria() {
     try {
       const { data } = await api.get("/admin/auditoria");
-      setAuditLogs(data.logs || []);
+      setAuditLogs(
+        (Array.isArray(data) ? data : data.logs || []).map((l: any) => ({
+          id: l.id,
+          accion: l.accion,
+          usuario: l.usuario ?? "Administrador",
+          detalles: l.detalles ?? "",
+          fecha: l.fecha,
+        }))
+      );
     } catch (err) {
       console.error("Error cargando auditoría");
     }
@@ -987,23 +1100,102 @@ export default function CentralaAdmin() {
     navigate("/login");
   }
 
-  // Filtros y paginación
-  const clientesFiltrados = clientes.filter(
-    (c) =>
-      c.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-      c.email_admin.toLowerCase().includes(busqueda.toLowerCase())
-  );
+  // Filtros, orden y paginación
+  const texto = busqueda.trim().toLowerCase();
+  const hace30 = Date.now() - 30 * 86400000;
+  const clientesFiltrados = clientes
+    .filter((c) => {
+      if (filtro === "inactivos") return !c.ultima_venta || new Date(c.ultima_venta).getTime() < hace30;
+      return filtro === "todos" || c.estado === filtro;
+    })
+    .filter(
+      (c) =>
+        !texto ||
+        c.nombre.toLowerCase().includes(texto) ||
+        c.email_admin.toLowerCase().includes(texto) ||
+        c.nombre_admin.toLowerCase().includes(texto)
+    )
+    .sort((a, b) => {
+      if (orden === "nombre") return a.nombre.localeCompare(b.nombre, "es");
+      if (orden === "recientes") return +new Date(b.fecha_creacion) - +new Date(a.fecha_creacion);
+      if (orden === "ventas") return b.ventas_mes - a.ventas_mes;
+      if (orden === "pagado") return b.total_pagado - a.total_pagado;
+      // Vencimiento: primero los que vencen antes; los que no vencen, al final.
+      const da = a.dias_restantes ?? Number.MAX_SAFE_INTEGER;
+      const db = b.dias_restantes ?? Number.MAX_SAFE_INTEGER;
+      return da - db;
+    });
 
-  const totalPages = Math.ceil(clientesFiltrados.length / itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(clientesFiltrados.length / itemsPerPage));
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedClientes = clientesFiltrados.slice(startIndex, endIndex);
 
-  // KPIs mockeadas
-  const totalActivos = clientes.filter((c) => c.estado === "activa").length;
-  const totalBloqueados = clientes.filter((c) => c.bloqueada_por_admin).length;
-  const porVencer = clientes.filter((c) => c.dias_restantes <= 7).length;
-  const mrrSimulado = totalActivos * 50; // $50 por licencia activa
+  const conteoFiltro = (f: Filtro) =>
+    f === "todos"
+      ? clientes.length
+      : f === "inactivos"
+        ? clientes.filter((c) => !c.ultima_venta || new Date(c.ultima_venta).getTime() < hace30).length
+        : clientes.filter((c) => c.estado === f).length;
+
+  function elegirFiltro(f: Filtro) {
+    setFiltro(f);
+    setCurrentPage(1);
+  }
+
+  async function exportarClientes() {
+    await exportarExcel(
+      `clientes-centrala-${new Date().toISOString().slice(0, 10)}`,
+      [
+        { encabezado: "Empresa", clave: "nombre" },
+        { encabezado: "Administrador", clave: "nombre_admin" },
+        { encabezado: "Correo", clave: "email_admin" },
+        { encabezado: "Estado", clave: "estado", formato: (v) => NOMBRE_ESTADO[v] ?? v },
+        { encabezado: "Plan", clave: "plan_nombre" },
+        { encabezado: "Vence", clave: "fecha_vencimiento", formato: (v) => (v ? fecha(v) : "No vence") },
+        { encabezado: "Días restantes", clave: "dias_restantes", formato: (v) => (v === null ? "" : String(v)) },
+        { encabezado: "Usuarios", clave: "usuarios_activos", formato: (v, f) => `${v} de ${f.limite_usuarios}` },
+        { encabezado: "Ventas del mes", clave: "ventas_mes" },
+        { encabezado: "Valor ventas del mes", clave: "ventas_mes_total", formato: (v) => String(Math.round(v)) },
+        { encabezado: "Última venta", clave: "ultima_venta", formato: (v) => (v ? fecha(v) : "Nunca") },
+        { encabezado: "Total pagado", clave: "total_pagado", formato: (v) => String(Math.round(v)) },
+        { encabezado: "Último pago", clave: "ultimo_pago", formato: (v) => (v ? fecha(v) : "") },
+        { encabezado: "Cliente desde", clave: "fecha_creacion", formato: (v) => fecha(v) },
+      ],
+      clientesFiltrados
+    );
+  }
+
+  async function enviarRecordatorios() {
+    const destino = clientes.filter((c) => c.estado === "por_vencer" || c.estado === "vencida" || (c.estado === "prueba" && (c.dias_restantes ?? 99) <= 3));
+    if (destino.length === 0) {
+      alert("No hay clientes por vencer ni vencidos en este momento.");
+      return;
+    }
+    const ok = window.confirm(
+      `Se enviará un recordatorio de renovación por correo a ${destino.length} cliente(s):\n\n${destino
+        .map((c) => `• ${c.nombre} — ${textoDias(c.dias_restantes)}`)
+        .join("\n")}\n\n¿Enviar?`
+    );
+    if (!ok) return;
+    setEnviandoRecordatorios(true);
+    try {
+      const { data } = await api.post("/admin/recordatorios", { empresaIds: destino.map((c) => c.id) });
+      alert(
+        `Recordatorios enviados: ${data.enviados.length}` +
+          (data.fallidos.length ? `\n\nNo enviados:\n${data.fallidos.map((f: any) => `• ${f.nombre}: ${f.motivo}`).join("\n")}` : "")
+      );
+    } catch (err: any) {
+      setError(err.response?.data?.error || "No se pudieron enviar los recordatorios");
+    } finally {
+      setEnviandoRecordatorios(false);
+    }
+  }
+
+  const variacionIngresos =
+    resumen && resumen.ingresosMesAnterior > 0
+      ? Math.round(((resumen.ingresosMes - resumen.ingresosMesAnterior) / resumen.ingresosMesAnterior) * 100)
+      : null;
 
   return (
     <>
@@ -1042,92 +1234,46 @@ export default function CentralaAdmin() {
           </div>
         </div>
 
-        {/* Dashboard KPIs */}
+        {/* Indicadores reales */}
         <div className="kpi-section">
-          <div className="kpi-section-title">Financieros & Salud</div>
-          <div className="kpi-grid">
+          <div className="kpi-section-title">Suscripciones</div>
+          <div className="kpi-grid adm-kpis">
+            <button type="button" className="kpi-card kpi-click" onClick={() => elegirFiltro("activa")}>
+              <div className="kpi-label">Pagando</div>
+              <div className="kpi-value">{resumen?.pagando ?? "—"}</div>
+              <div className="kpi-subtitle">de {resumen?.totalClientes ?? clientes.length} clientes</div>
+            </button>
+            <button type="button" className="kpi-card kpi-click" onClick={() => elegirFiltro("prueba")}>
+              <div className="kpi-label">En prueba</div>
+              <div className="kpi-value">{resumen?.prueba ?? "—"}</div>
+              <div className="kpi-subtitle">{resumen ? `${resumen.nuevosMes} nuevo(s) este mes` : ""}</div>
+            </button>
+            <button type="button" className="kpi-card kpi-click kpi-alerta" onClick={() => elegirFiltro("por_vencer")}>
+              <div className="kpi-label">Por vencer (7 días)</div>
+              <div className="kpi-value">{resumen?.por_vencer ?? "—"}</div>
+              <div className="kpi-subtitle">Hay que recordarles</div>
+            </button>
+            <button type="button" className="kpi-card kpi-click kpi-peligro" onClick={() => elegirFiltro("vencida")}>
+              <div className="kpi-label">Vencidos</div>
+              <div className="kpi-value">{resumen?.vencida ?? "—"}</div>
+              <div className="kpi-subtitle">En modo solo consulta</div>
+            </button>
             <div className="kpi-card">
-              <div className="kpi-label">Total Clientes Activos</div>
-              <div className="kpi-value">{totalActivos}</div>
-              <div className="kpi-trend trend-positive">
-                ↑ 12% vs mes anterior
+              <div className="kpi-label">Ingresos del mes</div>
+              <div className="kpi-value">{resumen ? pesos(resumen.ingresosMes) : "—"}</div>
+              <div className="kpi-subtitle">
+                {resumen ? `${resumen.pagosMes} pago(s) · mes pasado ${pesos(resumen.ingresosMesAnterior)}` : ""}
               </div>
+              {variacionIngresos !== null && (
+                <div className={`kpi-trend ${variacionIngresos >= 0 ? "trend-positive" : "trend-negative"}`}>
+                  {variacionIngresos >= 0 ? "↑" : "↓"} {Math.abs(variacionIngresos)}% vs mes pasado
+                </div>
+              )}
             </div>
             <div className="kpi-card">
-              <div className="kpi-label">MRR Simulado</div>
-              <div className="kpi-value">${mrrSimulado}</div>
-              <div className="kpi-subtitle">Estimado mensual</div>
-              <div className="kpi-trend trend-positive">
-                ↑ $600 este mes
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Por Vencer (7 días)</div>
-              <div className="kpi-value">{porVencer}</div>
-              <div className="kpi-subtitle">Requieren atención</div>
-              <div className="kpi-trend trend-negative">
-                ⚠️ Prioridad alta
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="kpi-section">
-          <div className="kpi-section-title">Adopción & Uso</div>
-          <div className="kpi-grid">
-            <div className="kpi-card">
-              <div className="kpi-label">DAU (Usuarios Activos Diarios)</div>
-              <div className="kpi-value">324</div>
-              <div className="kpi-subtitle">Estimado basado en datos</div>
-              <div className="kpi-trend trend-positive">
-                ↑ 8% vs ayer
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Ventas Sincronizadas (24h)</div>
-              <div className="kpi-value">$12,450</div>
-              <div className="kpi-subtitle">Movimiento en plataforma</div>
-              <div className="kpi-trend trend-positive">
-                ↑ $2,100 vs promedio
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Transacciones Procesadas</div>
-              <div className="kpi-value">856</div>
-              <div className="kpi-subtitle">Últimas 24 horas</div>
-              <div className="kpi-trend trend-positive">
-                ↑ +145 vs ayer
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="kpi-section">
-          <div className="kpi-section-title">Salud Técnica</div>
-          <div className="kpi-grid">
-            <div className="kpi-card">
-              <div className="kpi-label">Tasa de Éxito API</div>
-              <div className="kpi-value">99.8%</div>
-              <div className="kpi-subtitle">Confiabilidad sistema</div>
-              <div className="kpi-trend trend-positive">
-                ✅ Óptimo
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Cola de Errores</div>
-              <div className="kpi-value">3</div>
-              <div className="kpi-subtitle">Pendientes de revisar</div>
-              <div className="kpi-trend trend-positive">
-                ↓ -5 vs ayer
-              </div>
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Tiempo Promedio Respuesta</div>
-              <div className="kpi-value">124ms</div>
-              <div className="kpi-subtitle">Por solicitud</div>
-              <div className="kpi-trend trend-positive">
-                ↓ -8ms mejorado
-              </div>
+              <div className="kpi-label">Ventas de tus clientes (mes)</div>
+              <div className="kpi-value">{resumen ? resumen.ventasPlataformaMes.cantidad.toLocaleString("es-CO") : "—"}</div>
+              <div className="kpi-subtitle">{resumen ? pesos(resumen.ventasPlataformaMes.total) : ""}</div>
             </div>
           </div>
         </div>
@@ -1142,16 +1288,48 @@ export default function CentralaAdmin() {
             <input
               type="text"
               className="search-input"
-              placeholder="Buscar por nombre, email o admin..."
+              placeholder="Buscar por empresa, correo o administrador..."
               value={busqueda}
               onChange={(e) => {
                 setBusqueda(e.target.value);
                 setCurrentPage(1);
               }}
             />
+            <select className="form-select adm-orden" value={orden} onChange={(e) => setOrden(e.target.value as any)}>
+              <option value="vencimiento">Vencen primero</option>
+              <option value="recientes">Más recientes</option>
+              <option value="nombre">Nombre A-Z</option>
+              <option value="ventas">Más ventas este mes</option>
+              <option value="pagado">Más pagado</option>
+            </select>
+            <button className="btn-secondary" onClick={exportarClientes}>
+              📊 Excel
+            </button>
+            <button className="btn-secondary" onClick={enviarRecordatorios} disabled={enviandoRecordatorios}>
+              🔔 {enviandoRecordatorios ? "Enviando…" : "Recordar renovación"}
+            </button>
             <button className="btn-primary" onClick={cargarClientes}>
               🔄 Actualizar
             </button>
+          </div>
+
+          <div className="adm-filtros">
+            {(
+              [
+                ["todos", "Todos"],
+                ["activa", "Activos"],
+                ["prueba", "En prueba"],
+                ["por_vencer", "Por vencer"],
+                ["vencida", "Vencidos"],
+                ["bloqueada", "Bloqueados"],
+                ["sin_vencimiento", "Sin vencimiento"],
+                ["inactivos", "Sin ventas 30 días"],
+              ] as [Filtro, string][]
+            ).map(([f, t]) => (
+              <button key={f} type="button" className={`adm-filtro ${filtro === f ? "on" : ""}`} onClick={() => elegirFiltro(f)}>
+                {t} <span>{conteoFiltro(f)}</span>
+              </button>
+            ))}
           </div>
 
           {cargando ? (
@@ -1164,54 +1342,57 @@ export default function CentralaAdmin() {
                 <thead>
                   <tr>
                     <th>Empresa</th>
-                    <th>Email Admin</th>
-                    <th>Admin</th>
                     <th>Estado</th>
-                    <th>Licencia</th>
-                    <th>Días</th>
-                    <th>Vencimiento</th>
+                    <th>Plan</th>
+                    <th>Vence</th>
+                    <th>Uso este mes</th>
+                    <th>Pagado</th>
                     <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {paginatedClientes.map((cliente) => (
-                    <tr key={cliente.id}>
+                    <tr key={cliente.id} className="fila-cliente" onClick={() => setFichaId(cliente.id)}>
                       <td>
                         <strong>{cliente.nombre}</strong>
+                        <div className="celda-sub">
+                          {cliente.nombre_admin} · {cliente.email_admin}
+                        </div>
                       </td>
-                      <td>{cliente.email_admin}</td>
-                      <td>{cliente.nombre_admin}</td>
                       <td>
-                        <span
-                          className={`status-badge ${
-                            cliente.estado === "activa"
-                              ? "status-activa"
-                              : cliente.bloqueada_por_admin
-                              ? "status-bloqueada"
-                              : cliente.dias_restantes <= 0
-                              ? "status-vencida"
-                              : "status-prueba"
-                          }`}
-                        >
-                          {cliente.estado}
-                        </span>
+                        <span className={`status-badge estado-${cliente.estado}`}>{NOMBRE_ESTADO[cliente.estado] ?? cliente.estado}</span>
                       </td>
-                      <td>{cliente.tipo_licencia}</td>
+                      <td>{cliente.plan_nombre}</td>
                       <td>
+                        <div>{cliente.fecha_vencimiento ? fecha(cliente.fecha_vencimiento) : "No vence"}</div>
                         <span
                           className={`days-remaining ${
-                            cliente.dias_restantes <= 7
-                              ? "days-low"
-                              : cliente.dias_restantes <= 30
-                              ? "days-medium"
-                              : "days-high"
+                            cliente.dias_restantes === null
+                              ? "days-high"
+                              : cliente.dias_restantes <= 7
+                                ? "days-low"
+                                : cliente.dias_restantes <= 30
+                                  ? "days-medium"
+                                  : "days-high"
                           }`}
                         >
-                          {cliente.dias_restantes} días
+                          {textoDias(cliente.dias_restantes)}
                         </span>
                       </td>
-                      <td>{new Date(cliente.fecha_vencimiento).toLocaleDateString()}</td>
                       <td>
+                        <div>
+                          {cliente.ventas_mes} venta{cliente.ventas_mes === 1 ? "" : "s"} · {pesos(cliente.ventas_mes_total)}
+                        </div>
+                        <div className="celda-sub">
+                          {cliente.ultima_venta ? `Última: ${fecha(cliente.ultima_venta)}` : "Sin ventas aún"} · {cliente.usuarios_activos}/
+                          {cliente.limite_usuarios} usuarios
+                        </div>
+                      </td>
+                      <td>
+                        <div>{pesos(cliente.total_pagado)}</div>
+                        {cliente.ultimo_pago && <div className="celda-sub">Último: {fecha(cliente.ultimo_pago)}</div>}
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
                         <div className="action-menu-container">
                           <button
                             className="action-menu-btn"
@@ -1244,7 +1425,7 @@ export default function CentralaAdmin() {
                                   setOpenActionsMenu(null);
                                 }}
                               >
-                                <span>⏱️</span> Modificar Licencia
+                                <span>⏱️</span> Agregar días
                               </div>
 
                               <div
@@ -1264,12 +1445,11 @@ export default function CentralaAdmin() {
                               <div
                                 className="action-menu-item"
                                 onClick={() => {
-                                  console.log("📝 Editar cliente:", cliente);
-                                  setSelectedClient(cliente);
+                                  setFichaId(cliente.id);
                                   setOpenActionsMenu(null);
                                 }}
                               >
-                                <span>✏️</span> Editar Cliente
+                                <span>📋</span> Ver ficha y suscripción
                               </div>
 
                               <div
@@ -1358,6 +1538,38 @@ export default function CentralaAdmin() {
           )}
         </div>
 
+        {fichaId && (
+          <FichaCliente
+            empresaId={fichaId}
+            onCerrar={() => setFichaId(null)}
+            onCambio={cargarClientes}
+            onBloquear={() => {
+              const c = clientes.find((x) => x.id === fichaId);
+              if (c) {
+                setSelectedClient(c);
+                setShowBlockModal(true);
+              }
+            }}
+            onResetPassword={() => {
+              if (window.confirm("Se generará una contraseña temporal para el administrador de este negocio. ¿Continuar?")) {
+                handleResetPassword(fichaId);
+              }
+            }}
+            onCorreo={() => {
+              const c = clientes.find((x) => x.id === fichaId);
+              if (c) {
+                setSelectedClientForEmail({
+                  usuarioId: c.usuario_admin_id,
+                  nombre: c.nombre,
+                  adminEmail: c.email_admin,
+                  adminNombre: c.nombre_admin,
+                });
+                setShowEmailModal(true);
+              }
+            }}
+          />
+        )}
+
         {/* MODAL: Crear Cliente */}
         {showCreateModal && (
           <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
@@ -1405,10 +1617,10 @@ export default function CentralaAdmin() {
                   value={formData.plan}
                   onChange={(e) => setFormData({ ...formData, plan: e.target.value })}
                 >
-                  <option value="prueba">Prueba - 14 días</option>
-                  <option value="mensual">Mensual - $50</option>
-                  <option value="trimestral">Trimestral - $120</option>
-                  <option value="anual">Anual - $400</option>
+                  <option value="prueba">Prueba (14 días)</option>
+                  <option value="mensual">Mensual (30 días)</option>
+                  <option value="trimestral">Trimestral (90 días)</option>
+                  <option value="anual">Anual (1 año)</option>
                 </select>
               </div>
 

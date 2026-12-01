@@ -92,6 +92,11 @@ export async function authRoutes(app: FastifyInstance) {
       if (!usuario.empresa.activo) {
         return reply.code(403).send({ error: "La cuenta de tu empresa está desactivada. Escríbenos a soporte para reactivarla." });
       }
+      if (usuario.empresa.bloqueada_por_admin && !esSuperAdmin(usuario)) {
+        return reply.code(403).send({
+          error: `La cuenta de tu negocio está suspendida${usuario.empresa.razon_bloqueo ? `: ${usuario.empresa.razon_bloqueo}` : ""}. Comunícate con CENTRALA.`,
+        });
+      }
 
       const token = app.jwt.sign({ usuarioId: usuario.id, empresaId: usuario.empresaId, rol: usuario.rol });
       await asegurarSucursalInicial(usuario.empresaId);

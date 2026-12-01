@@ -4,11 +4,12 @@ import * as bcrypt from "bcrypt";
 import { construirCorreoAcceso, generarPasswordTemporal } from "../lib/email-bienvenida.js";
 import { esSuperAdmin } from "../lib/super-admin.js";
 import { validarCorreoNuevo } from "../lib/correos.js";
+import { diasRestantes, estadoSuscripcion, NOMBRE_PLAN, sumarDias } from "../lib/suscripcion.js";
 
 const prisma = new PrismaClient();
 
 // 🔐 Middleware: Verificar Super Admin
-const verificarSuperAdmin = async (request: FastifyRequest, reply: FastifyReply) => {
+export const verificarSuperAdmin = async (request: FastifyRequest, reply: FastifyReply) => {
   try {
     // El JWT fue verificado por app.authenticate, así que request.user debe existir
     const usuarioId = request.user?.usuarioId;
@@ -55,44 +56,70 @@ export default async function adminRoutes(app: FastifyInstance) {
     { preHandler: [app.authenticate, verificarSuperAdmin] },
     async (request: FastifyRequest, reply: FastifyReply) => {
     try {
-      const clientes = await prisma.empresa.findMany({
-        select: {
-          id: true,
-          nombre: true,
-          estado: true,
-          tipo_licencia: true,
-          dias_restantes: true,
-          fechaVencimiento: true,
-          bloqueada_por_admin: true,
-          razon_bloqueo: true,
-          fechaRegistro: true,
-          usuarios: {
-            select: {
-              id: true,
-              email: true,
-              nombre: true,
+      const ahora = new Date();
+      const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+      const [clientes, ventasMes, ultimasVentas, pagos, usuariosPorEmpresa] = await Promise.all([
+        prisma.empresa.findMany({
+          select: {
+            id: true,
+            nombre: true,
+            activo: true,
+            planSuscripcion: true,
+            fechaVencimiento: true,
+            limiteUsuarios: true,
+            bloqueada_por_admin: true,
+            razon_bloqueo: true,
+            fechaRegistro: true,
+            usuarios: {
+              select: { id: true, email: true, nombre: true },
+              where: { rol: "ADMIN" },
+              orderBy: { creadoEn: "asc" },
+              take: 1,
             },
-            where: { rol: "ADMIN" },
-            take: 1,
           },
-        },
-        orderBy: { fechaRegistro: "desc" },
-      });
+          orderBy: { fechaRegistro: "desc" },
+        }),
+        prisma.venta.groupBy({ by: ["empresaId"], where: { fecha: { gte: inicioMes } }, _count: { _all: true }, _sum: { total: true } }),
+        prisma.venta.groupBy({ by: ["empresaId"], _max: { fecha: true } }),
+        prisma.pago.groupBy({
+          by: ["empresaId"],
+          where: { estado: "COMPLETADO", empresaId: { not: null } },
+          _sum: { monto: true },
+          _max: { fechaPago: true },
+        }),
+        prisma.usuario.groupBy({ by: ["empresaId"], where: { activo: true }, _count: { _all: true } }),
+      ]);
+      const porEmpresa = <T extends { empresaId: string | null }>(filas: T[]) => new Map(filas.map((f) => [f.empresaId, f]));
+      const mVentasMes = porEmpresa(ventasMes);
+      const mUltima = porEmpresa(ultimasVentas);
+      const mPagos = porEmpresa(pagos);
+      const mUsuarios = porEmpresa(usuariosPorEmpresa);
 
-      const clientesFormateados = clientes.map((c: any) => ({
-        id: c.id,
-        nombre: c.nombre,
-        estado: c.estado,
-        tipo_licencia: c.tipo_licencia,
-        dias_restantes: c.dias_restantes,
-        usuario_admin_id: c.usuarios?.[0]?.id || null,
-        email_admin: c.usuarios?.[0]?.email || "N/A",
-        nombre_admin: c.usuarios?.[0]?.nombre || "N/A",
-        fecha_creacion: c.fechaRegistro,
-        fecha_vencimiento: c.fechaVencimiento,
-        bloqueada_por_admin: c.bloqueada_por_admin,
-        razon_bloqueo: c.razon_bloqueo,
-      }));
+      const clientesFormateados = clientes.map((c) => {
+        const dias = diasRestantes(c.fechaVencimiento, ahora);
+        return {
+          id: c.id,
+          nombre: c.nombre,
+          estado: estadoSuscripcion(c),
+          plan: c.planSuscripcion,
+          plan_nombre: NOMBRE_PLAN[c.planSuscripcion] ?? c.planSuscripcion,
+          dias_restantes: dias,
+          usuario_admin_id: c.usuarios?.[0]?.id || null,
+          email_admin: c.usuarios?.[0]?.email || "Sin administrador",
+          nombre_admin: c.usuarios?.[0]?.nombre || "—",
+          fecha_creacion: c.fechaRegistro,
+          fecha_vencimiento: c.fechaVencimiento,
+          bloqueada_por_admin: c.bloqueada_por_admin,
+          razon_bloqueo: c.razon_bloqueo,
+          usuarios_activos: mUsuarios.get(c.id)?._count._all ?? 0,
+          limite_usuarios: c.limiteUsuarios,
+          ventas_mes: mVentasMes.get(c.id)?._count._all ?? 0,
+          ventas_mes_total: Number(mVentasMes.get(c.id)?._sum.total ?? 0),
+          ultima_venta: mUltima.get(c.id)?._max.fecha ?? null,
+          total_pagado: Number(mPagos.get(c.id)?._sum.monto ?? 0),
+          ultimo_pago: mPagos.get(c.id)?._max.fechaPago ?? null,
+        };
+      });
 
       reply.send(clientesFormateados);
     } catch (error) {
@@ -251,16 +278,17 @@ export default async function adminRoutes(app: FastifyInstance) {
         return reply.code(404).send({ error: "Cliente no encontrado" });
       }
 
-      const nuevaFecha = new Date(
-        empresa.fechaVencimiento!.getTime() + dias * 24 * 60 * 60 * 1000
-      );
-      const nuevosDias = empresa.dias_restantes + dias;
+      // Antes fallaba si el negocio no tenía fecha de vencimiento, y si ya estaba vencido los
+      // días se sumaban a una fecha pasada.
+      const nuevaFecha = sumarDias(empresa.fechaVencimiento, Number(dias));
+      const nuevosDias = diasRestantes(nuevaFecha) ?? 0;
 
       const empresaActualizada = await prisma.empresa.update({
         where: { id },
         data: {
           fechaVencimiento: nuevaFecha,
           dias_restantes: nuevosDias,
+          estado: "activa",
         },
       });
 
