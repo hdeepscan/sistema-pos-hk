@@ -403,11 +403,11 @@ export default function FacturacionElectronica() {
 
 const TEXTO_ACTIVACION: Record<EstadoFacturacion["activacion"], string> = {
   SIN_SOLICITUD:
-    "Para facturar ante la DIAN, llena los datos legales de tu negocio y sube tu RUT. Nosotros hacemos el trámite con nuestro proveedor tecnológico (TFactura / CADENA).",
-  BORRADOR: "Tienes una solicitud sin enviar. Complétala y envíala para empezar el trámite.",
-  ENVIADA: "Recibimos tu solicitud. Estamos revisando tus datos para iniciar la habilitación.",
+    "Para facturar ante la DIAN necesitas tu RUT actualizado, tu usuario de la DIAN y, si ya la tienes, tu numeración de facturación. Llena los datos legales de tu negocio y sube tu RUT: te guiamos paso a paso con nuestro proveedor tecnológico (TFactura / CADENA).",
+  BORRADOR: "Tienes una solicitud sin enviar. Complétala y envíala para empezar.",
+  ENVIADA: "Recibimos tu solicitud. Estamos revisando tus datos y preparando tu cuenta de facturación.",
   EN_HABILITACION:
-    "Estamos habilitando tu negocio como facturador electrónico ante la DIAN. Puede que te contactemos para completar un paso.",
+    "Te toca un paso en la DIAN: desde tu cuenta de la DIAN te habilitas como facturador electrónico y asocias tu numeración. Te enviamos el instructivo y, si lo necesitas, te acompañamos por videollamada. La DIAN suele tardar entre 40 minutos y 1 hora.",
   LISTA: "Tu facturación electrónica está activa. Compra tu paquete y factura desde el punto de venta.",
   RECHAZADA: "Hay algo por corregir en tu solicitud. Revisa el mensaje y vuelve a enviarla.",
 };

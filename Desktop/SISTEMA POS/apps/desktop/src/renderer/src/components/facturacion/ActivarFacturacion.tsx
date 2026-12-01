@@ -3,7 +3,8 @@ import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 
 // Solicitud de activación de la facturación electrónica: el cliente llena los datos legales de su
-// negocio, sube el RUT y autoriza. El trámite con TFactura y la DIAN lo hace CENTRALA.
+// negocio, sube el RUT y autoriza. CENTRALA prepara y conecta la cuenta de TFactura; la habilitación
+// ante la DIAN la hace el cliente desde su propia cuenta de la DIAN (TFactura lo confirmó: nadie más puede entrar).
 
 interface Solicitud {
   estado: string;
@@ -128,10 +129,17 @@ export function ActivarFacturacion({ onCerrar, onEnviada }: { onCerrar: () => vo
           </button>
         </div>
         <p className="fe-nota">
-          Con estos datos tramitamos tu habilitación como facturador electrónico ante la DIAN con nuestro proveedor
-          tecnológico (TFactura, aliado de CADENA S.A.). Tus facturas salen con <b>el NIT de tu negocio</b>. Deben coincidir
-          con tu RUT.
+          Con estos datos preparamos tu cuenta de facturación con nuestro proveedor tecnológico (TFactura, aliado de CADENA
+          S.A.). Tus facturas salen con <b>el NIT de tu negocio</b>, así que los datos deben coincidir con tu RUT.
         </p>
+        <div className="fe-nota">
+          <b>Ten a la mano:</b>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+            <li>Tu RUT actualizado (en PDF).</li>
+            <li>Tu usuario y contraseña de la DIAN: la habilitación como facturador la haces tú desde tu cuenta de la DIAN (por seguridad, nadie más puede entrar). Te guiamos paso a paso.</li>
+            <li>Tu numeración de facturación, si ya la solicitaste. Si no la tienes, te ayudamos a pedirla.</li>
+          </ul>
+        </div>
         {s.notaAdmin && <p className="fe-nota-admin">💬 {s.notaAdmin}</p>}
 
         <div className="fe-activar-seccion">
@@ -252,9 +260,10 @@ export function ActivarFacturacion({ onCerrar, onEnviada }: { onCerrar: () => vo
         <label className="fe-activar-autoriza">
           <input type="checkbox" checked={s.aceptaAutorizacion} onChange={(e) => setS({ ...s, aceptaAutorizacion: e.target.checked })} />
           <span>
-            Autorizo a CENTRALA S.A.S. y a su proveedor tecnológico (TFactura / CADENA S.A.) a tramitar mi habilitación como
-            facturador electrónico ante la DIAN y a emitir, a nombre de mi negocio, las facturas electrónicas y notas
-            crédito que yo genere desde CENTRALA. Declaro que los datos son correctos.
+            Autorizo a CENTRALA S.A.S. y a su proveedor tecnológico (TFactura / CADENA S.A.) a usar estos datos para crear y
+            conectar mi cuenta de facturación electrónica, y a emitir, a nombre de mi negocio, las facturas electrónicas y
+            notas crédito que yo genere desde CENTRALA. Entiendo que la habilitación como facturador la hago yo desde mi
+            cuenta de la DIAN. Declaro que los datos son correctos.
           </span>
         </label>
 
