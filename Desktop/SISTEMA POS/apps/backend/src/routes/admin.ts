@@ -4,6 +4,7 @@ import * as bcrypt from "bcrypt";
 import { construirCorreoAcceso, generarPasswordTemporal } from "../lib/email-bienvenida.js";
 import { esSuperAdmin } from "../lib/super-admin.js";
 import { validarCorreoNuevo } from "../lib/correos.js";
+import { borrarEmpresaCompleta, motivoErrorBorrado } from "../lib/borrar-empresa.js";
 import { diasRestantes, estadoSuscripcion, NOMBRE_PLAN, sumarDias } from "../lib/suscripcion.js";
 
 const prisma = new PrismaClient();
@@ -455,28 +456,15 @@ export default async function adminRoutes(app: FastifyInstance) {
         return reply.code(404).send({ error: "Empresa no encontrada" });
       }
 
-      // Borrado en transacción para garantizar integridad
-      await prisma.$transaction(async (tx) => {
-        // 1. Borrar auditoría relacionada
-        await tx.adminAuditoria.deleteMany({
-          where: { entidad_id: id },
-        });
+      // El dueño no puede borrar su propio negocio desde aquí (perdería el acceso al panel).
+      if ((request as any).superAdmin?.id) {
+        const propio = await prisma.usuario.findFirst({ where: { id: (request as any).superAdmin.id, empresaId: id }, select: { id: true } });
+        if (propio) return reply.code(400).send({ error: "No puedes eliminar el negocio de tu propia cuenta de administrador." });
+      }
 
-        // 2. Borrar usuarios de la empresa
-        await tx.usuario.deleteMany({
-          where: { empresaId: id },
-        });
-
-        // 3. Borrar sucursales de la empresa
-        await tx.sucursal.deleteMany({
-          where: { empresaId: id },
-        });
-
-        // 4. Borrar la empresa
-        await tx.empresa.delete({
-          where: { id },
-        });
-      });
+      // Borra la empresa con todos sus datos (ventas, compras, gastos, usuarios, etc.) en una sola
+      // transacción: o se borra todo o no se borra nada.
+      await borrarEmpresaCompleta(id);
 
       // Auditoría de la acción (en tabla separada si es necesario)
       try {
@@ -509,7 +497,7 @@ export default async function adminRoutes(app: FastifyInstance) {
         stack: error.stack,
         clienteId: (request.params as any).id,
       });
-      reply.code(500).send({ error: "Error eliminando empresa" });
+      reply.code(500).send({ error: motivoErrorBorrado(error) });
     }
   });
 
