@@ -856,6 +856,7 @@ export default function Login() {
                 {modo === "login" && (
                   <button
                     type="button"
+                    className="boton-enlace"
                     onClick={() => {
                       setModo("forgot-password");
                       setError(null);

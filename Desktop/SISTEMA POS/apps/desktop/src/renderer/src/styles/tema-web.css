@@ -1,0 +1,514 @@
+/*
+ * CENTRALA · Tema de la página web (www.centrala.com.co)
+ * Se carga DESPUÉS de todos los estilos y unifica la app con la identidad de la web:
+ * letra Plus Jakarta Sans, azul marino, degradado azul → celeste, botones en píldora,
+ * tarjetas de 20 px y sombras suaves azuladas.
+ */
+
+:root {
+  /* Paleta de la web */
+  --web-navy: #081433;
+  --web-navy-2: #0e2257;
+  --web-blue: #1f5bff;
+  --web-blue-2: #2f8cff;
+  --web-cyan: #2fe3ff;
+  --web-ink: #0f172a;
+  --web-muted: #5b6b85;
+  --web-line: #e3e8f2;
+  --web-bg: #f5f8fd;
+  --web-grad: linear-gradient(120deg, var(--web-blue) 0%, var(--web-blue-2) 45%, var(--web-cyan) 100%);
+  --web-shadow: 0 12px 30px -14px rgba(8, 20, 51, 0.22);
+  --web-shadow-lg: 0 34px 70px -24px rgba(8, 20, 51, 0.4);
+  --web-shadow-btn: 0 12px 26px -10px rgba(31, 91, 255, 0.75);
+
+  /* Tipografía */
+  --font-heading: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-button-font: var(--font-body);
+
+  /* Los nombres que ya usa toda la app, apuntando a la paleta de la web */
+  --brand: var(--web-blue);
+  --brand-dark: #1747d6;
+  --brand-light: #eaf1ff;
+  --accent: var(--web-cyan);
+  --text: var(--web-ink);
+  --text-primary: var(--web-ink);
+  --text-muted: var(--web-muted);
+  --color-text-primary: var(--web-ink);
+  --color-text-secondary: #3d4b66;
+  --color-text-tertiary: var(--web-muted);
+  --color-primary-600: var(--web-blue);
+  --color-primary-700: #1747d6;
+  --color-border-primary: var(--web-line);
+  --color-border-focus: var(--web-blue);
+  --border: var(--web-line);
+  --border-light: var(--web-line);
+  --bg: var(--web-bg);
+  --surface: #ffffff;
+  --surface-secondary: #fafcff;
+  --radius: 20px;
+  --radius-sm: 12px;
+  --radius-lg: 24px;
+  --shadow: var(--web-shadow);
+  --shadow-lg: var(--web-shadow-lg);
+  --card-shadow: var(--web-shadow);
+  --input-border-focus: var(--web-blue);
+  --table-header-bg: var(--web-bg);
+  --table-row-hover-bg: #f3f7ff;
+  --table-row-selected-bg: #eaf1ff;
+
+  /* Menú lateral azul marino, como el panel que muestra la web */
+  --sidebar-bg: var(--web-navy);
+  --sidebar-bg-hover: rgba(255, 255, 255, 0.06);
+  --sidebar-bg-active: rgba(255, 255, 255, 0.08);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-text: #b8c4dd;
+  --sidebar-text-hover: #ffffff;
+  --sidebar-text-active: #ffffff;
+  --sidebar-icon-active: #ffffff;
+}
+
+/* ---------- Base ---------- */
+html,
+body {
+  font-family: var(--font-body);
+}
+
+body {
+  background: var(--web-bg);
+  animation: none;
+  color: var(--web-ink);
+  letter-spacing: -0.005em;
+}
+
+/* Fondo de la web: cuadrícula muy suave y luces azul/celeste */
+.app-shell::before {
+  background:
+    radial-gradient(900px 520px at 100% -10%, rgba(47, 140, 255, 0.16), transparent 60%),
+    radial-gradient(700px 480px at -10% 110%, rgba(47, 227, 255, 0.1), transparent 60%),
+    linear-gradient(rgba(8, 20, 51, 0.035) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(8, 20, 51, 0.035) 1px, transparent 1px) 0 0 / 44px 44px,
+    var(--web-bg);
+  animation: none;
+}
+.app-shell::after {
+  background: radial-gradient(circle, rgba(47, 140, 255, 0.12) 0%, transparent 70%);
+}
+
+h1,
+h2,
+h3,
+h4,
+.page-header h2 {
+  font-family: var(--font-heading);
+  color: var(--web-navy);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.page-header h2 {
+  font-size: 24px;
+}
+.page-header p {
+  color: var(--web-muted);
+  font-size: 14px;
+}
+
+/* Palabra resaltada con el degradado de la web: <span class="texto-degradado"> */
+.texto-degradado {
+  background: var(--web-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- Botones: píldora con degradado ---------- */
+button,
+.button,
+.btn {
+  font-family: var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+/* Solo los botones principales (sin estilo propio): así no cambian botones especiales */
+button:not([class]):not([style*="background: none"]):not([style*="background: transparent"]),
+button[class=""]:not([style*="background: none"]):not([style*="background: transparent"]),
+button.btn-primary,
+button.primary {
+  background: var(--web-grad);
+  color: #fff;
+  border-radius: 999px;
+  box-shadow: var(--web-shadow-btn);
+}
+button:not([class]):not([style*="background: none"]):not([style*="background: transparent"]):hover:not(:disabled),
+button[class=""]:not([style*="background: none"]):not([style*="background: transparent"]):hover:not(:disabled),
+button.btn-primary:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  background: var(--web-grad);
+  filter: brightness(1.06) saturate(1.05);
+  box-shadow: 0 16px 30px -10px rgba(31, 91, 255, 0.8);
+  transform: translateY(-2px);
+}
+button:disabled {
+  opacity: 0.45;
+  box-shadow: none !important;
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--web-navy);
+  border: 1px solid var(--web-line);
+  border-radius: 999px;
+  box-shadow: 0 6px 16px -12px rgba(8, 20, 51, 0.35);
+}
+button.secondary:hover:not(:disabled) {
+  background: #fff;
+  border-color: #c9d6ef;
+  color: var(--web-blue);
+  box-shadow: 0 12px 24px -14px rgba(8, 20, 51, 0.4);
+}
+
+button.danger {
+  background: linear-gradient(120deg, #ef4444 0%, #f87171 100%);
+  border-radius: 999px;
+  box-shadow: 0 12px 26px -12px rgba(239, 68, 68, 0.7);
+}
+
+/* El efecto de "onda" del botón viejo no va con el diseño de la web */
+button::before {
+  display: none;
+}
+
+/* ---------- Tarjetas ---------- */
+.card {
+  background: #fff;
+  border: 1px solid var(--web-line);
+  border-radius: var(--radius);
+  box-shadow: var(--web-shadow);
+  backdrop-filter: none;
+}
+.card::before {
+  background: radial-gradient(520px at 100% 0%, rgba(47, 140, 255, 0.06), transparent 75%);
+}
+.card:hover {
+  transform: none;
+  border-color: #d4def0;
+  box-shadow: 0 18px 38px -18px rgba(8, 20, 51, 0.3);
+}
+
+/* ---------- Campos ---------- */
+input,
+select,
+textarea {
+  font-family: var(--font-body);
+  background: #fff;
+  border: 1px solid var(--web-line);
+  border-radius: 12px;
+  box-shadow: none;
+  color: var(--web-ink);
+}
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: #c9d6ef;
+  box-shadow: none;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--web-blue);
+  box-shadow: 0 0 0 4px rgba(31, 91, 255, 0.12);
+  background: #fff;
+  transform: none;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--web-blue);
+  box-shadow: none;
+  min-height: 0;
+}
+
+/* ---------- Tablas ---------- */
+th {
+  background: var(--web-bg);
+  color: var(--web-muted);
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--web-line);
+}
+th:first-child {
+  border-top-left-radius: 12px;
+}
+th:last-child {
+  border-top-right-radius: 12px;
+}
+td {
+  border-bottom: 1px solid #edf1f8;
+}
+tbody tr:hover {
+  background: #f3f7ff;
+  box-shadow: none;
+}
+
+/* ---------- Menú lateral de los negocios ---------- */
+.sidebar {
+  background:
+    radial-gradient(420px 300px at 0% 0%, rgba(47, 140, 255, 0.18), transparent 70%),
+    linear-gradient(180deg, var(--web-navy) 0%, var(--web-navy-2) 100%);
+  border-right: none;
+  color: var(--sidebar-text);
+}
+.sidebar::before {
+  background: radial-gradient(circle, rgba(47, 227, 255, 0.08) 0%, transparent 70%);
+}
+.sidebar a {
+  color: var(--sidebar-text);
+  border-radius: 12px;
+  font-weight: 600;
+}
+.sidebar a:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.sidebar a.active {
+  background: var(--web-grad);
+  color: #fff;
+  box-shadow: 0 10px 22px -10px rgba(47, 140, 255, 0.8);
+}
+.sidebar-section-label {
+  color: #6f83ad;
+  letter-spacing: 0.1em;
+}
+.sidebar-context {
+  color: var(--sidebar-text);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+.sidebar-context strong {
+  color: #fff;
+}
+.sidebar-brand {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+.sidebar-marca-nombre {
+  color: #fff !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+}
+.sidebar-marca-sub {
+  color: #8ea0c4 !important;
+  font-family: var(--font-body) !important;
+}
+.sidebar-marca-logo {
+  background: #fff;
+  box-shadow: 0 14px 30px -14px rgba(47, 227, 255, 0.55) !important;
+}
+.sidebar-grupo-boton {
+  color: var(--sidebar-text);
+  border-radius: 12px;
+}
+.sidebar-grupo-boton:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+.sidebar-grupo-items {
+  border-left-color: rgba(255, 255, 255, 0.12);
+}
+/* Botones dentro del menú oscuro (soporte, vista, cerrar sesión) */
+.sidebar button.secondary {
+  background: rgba(255, 255, 255, 0.06);
+  color: #dbe4f5;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+.sidebar button.secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* ---------- Insignias / estados ---------- */
+.badge {
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+/* ---------- Ventanas y modales ---------- */
+.modal-backdrop {
+  background: rgba(8, 20, 51, 0.55);
+  backdrop-filter: blur(3px);
+}
+.modal-backdrop .card {
+  box-shadow: var(--web-shadow-lg);
+}
+
+/* ---------- Panel del dueño: mismo azul marino y degradado de la web ---------- */
+.adm-lateral {
+  background:
+    radial-gradient(420px 300px at 0% 0%, rgba(47, 140, 255, 0.18), transparent 70%),
+    linear-gradient(180deg, var(--web-navy) 0%, var(--web-navy-2) 100%);
+}
+.adm-enlace.on {
+  background: var(--web-grad);
+  box-shadow: 0 10px 22px -10px rgba(47, 140, 255, 0.8);
+}
+.adm-shell {
+  background:
+    radial-gradient(900px 520px at 100% -10%, rgba(47, 140, 255, 0.12), transparent 60%),
+    var(--web-bg);
+}
+.ap-cabecera h2,
+.ini-saludo h2 {
+  color: var(--web-navy);
+  font-weight: 800;
+}
+.ini-kpi,
+.ap .card {
+  border-radius: 20px !important;
+}
+.ini-kpi strong,
+.ap-kpi strong {
+  color: var(--web-navy);
+}
+.adm-filtro.on,
+.fc-chip.on {
+  background: var(--web-grad) !important;
+  border-color: transparent !important;
+}
+
+/* ---------- Tarjeta del plan en el menú oscuro ---------- */
+.sidebar .tarjeta-plan {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 16px !important;
+  color: #dbe4f5 !important;
+}
+.sidebar .tarjeta-plan.por-vencer {
+  border-color: rgba(250, 204, 21, 0.55) !important;
+  background: rgba(250, 204, 21, 0.08) !important;
+}
+.sidebar .tarjeta-plan.vencida {
+  border-color: rgba(248, 113, 113, 0.6) !important;
+  background: rgba(248, 113, 113, 0.1) !important;
+}
+.sidebar .tarjeta-plan span[style*="font-weight: 700"],
+.sidebar .tarjeta-plan span[style*="font-weight:700"] {
+  color: var(--web-cyan) !important;
+}
+.tarjeta-plan-boton {
+  background: var(--web-grad) !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+  box-shadow: var(--web-shadow-btn) !important;
+}
+.tarjeta-plan.vencida .tarjeta-plan-boton {
+  background: linear-gradient(120deg, #ef4444 0%, #f87171 100%) !important;
+  box-shadow: 0 12px 26px -12px rgba(239, 68, 68, 0.7) !important;
+}
+
+/* ---------- Pantalla de ingreso ---------- */
+body .login-container {
+  background:
+    radial-gradient(900px 520px at 100% -10%, rgba(47, 140, 255, 0.18), transparent 60%),
+    radial-gradient(700px 480px at -10% 110%, rgba(47, 227, 255, 0.12), transparent 60%),
+    linear-gradient(rgba(8, 20, 51, 0.035) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(8, 20, 51, 0.035) 1px, transparent 1px) 0 0 / 44px 44px,
+    var(--web-bg) !important;
+  animation: none !important;
+  font-family: var(--font-body);
+}
+body .login-card {
+  border: 1px solid var(--web-line) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--web-shadow-lg) !important;
+}
+body .login-title {
+  font-family: var(--font-heading) !important;
+  color: var(--web-navy) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em !important;
+}
+body .login-subtitle,
+body .login-container label,
+body .login-container input {
+  font-family: var(--font-body) !important;
+}
+body .login-container label {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: var(--web-navy) !important;
+  font-weight: 600 !important;
+}
+body .submit-button {
+  background: var(--web-grad) !important;
+  border-radius: 999px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-family: var(--font-body) !important;
+  font-size: 15px !important;
+  box-shadow: var(--web-shadow-btn) !important;
+}
+body .submit-button:hover:not(:disabled) {
+  filter: brightness(1.06) saturate(1.05);
+  transform: translateY(-2px);
+}
+body .submit-button::before {
+  display: none !important;
+}
+body .google-button {
+  background: #fff !important;
+  border: 1px solid var(--web-line) !important;
+  border-radius: 999px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-family: var(--font-body) !important;
+  color: var(--web-navy) !important;
+  box-shadow: 0 6px 16px -12px rgba(8, 20, 51, 0.35) !important;
+}
+body .login-toggle button {
+  background: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  transform: none !important;
+  color: var(--web-blue) !important;
+  text-transform: none !important;
+  box-shadow: none !important;
+}
+
+/* ---------- Aviso de cookies ---------- */
+body .cookie-banner {
+  background: linear-gradient(180deg, var(--web-navy) 0%, var(--web-navy-2) 100%) !important;
+  font-family: var(--font-body);
+}
+body .cookie-btn-accept {
+  background: var(--web-grad) !important;
+  box-shadow: var(--web-shadow-btn) !important;
+}
+body .cookie-btn-accept,
+body .cookie-btn-reject {
+  border-radius: 999px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+
+/* Botón que se ve como un enlace (ej. "¿Olvidaste tu contraseña?") */
+button.boton-enlace {
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  width: auto !important;
+  color: var(--web-blue) !important;
+  text-transform: none !important;
+  transform: none !important;
+}
+body .admin-button {
+  background: linear-gradient(180deg, var(--web-navy) 0%, var(--web-navy-2) 100%) !important;
+  border-radius: 999px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-family: var(--font-body) !important;
+  box-shadow: 0 12px 26px -12px rgba(8, 20, 51, 0.6) !important;
+}

@@ -311,16 +311,16 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
             <X size={20} />
           </button>
         )}
-        <div className="sidebar-brand" style={{ padding: "28px 16px", borderBottom: "1px solid rgba(34, 197, 94, 0.08)", display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <div className="sidebar-brand" style={{ padding: "22px 16px", display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, width: "100%" }}>
-            <div style={{ borderRadius: 20, padding: 16, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(34, 197, 94, 0.1)" }}>
-              <img src={logo} alt="CENTRALA" style={{ height: 88, width: 88, objectFit: "contain" }} />
+            <div className="sidebar-marca-logo" style={{ borderRadius: 20, padding: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <img src={logo} alt="CENTRALA" style={{ height: 64, width: 64, objectFit: "contain" }} />
             </div>
             <div style={{ textAlign: "center" }}>
-              <div style={{ fontFamily: '"Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontSize: 15, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-0.5px", lineHeight: "1.35" }}>
+              <div className="sidebar-marca-nombre" style={{ fontSize: 16, lineHeight: "1.35" }}>
                 CENTRALA
               </div>
-              <div style={{ fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fontSize: 12, color: "var(--text-muted)", marginTop: 3, fontWeight: 400, lineHeight: "1.4" }}>Panel de Control</div>
+              <div className="sidebar-marca-sub" style={{ fontSize: 12, marginTop: 3, fontWeight: 500, lineHeight: "1.4" }}>Panel de Control</div>
             </div>
           </div>
         </div>

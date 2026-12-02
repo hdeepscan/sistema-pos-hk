@@ -60,6 +60,7 @@ export function SubscriptionCard({ fechaVencimiento, planSuscripcion, onRenewCli
 
   return (
     <div
+      className={`tarjeta-plan ${isExpired ? "vencida" : isAlmostExpired ? "por-vencer" : ""}`}
       style={{
         background: colors.bg,
         border: `1px solid ${colors.border}`,
@@ -100,6 +101,7 @@ export function SubscriptionCard({ fechaVencimiento, planSuscripcion, onRenewCli
 
       {/* Button */}
       <button
+        className="tarjeta-plan-boton"
         onClick={() => navigate("/suscripcion")}
         style={{
           width: "100%",
