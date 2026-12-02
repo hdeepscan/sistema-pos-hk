@@ -5,12 +5,29 @@ import type { InventarioActualizadoEvent, VentaCreadaEvent, PedidoShopifyEvent }
 
 let socket: Socket | undefined;
 
+// Escuchas registradas antes de que exista la conexión: se conectan apenas se abre.
+const escuchas = new Set<{ evento: string; handler: (...args: any[]) => void }>();
+
 export function connectSocket(): Socket | undefined {
   const { apiBaseUrl, token } = useSesionStore.getState();
   if (!token) return undefined;
   if (socket) socket.disconnect();
   socket = io(apiBaseUrl, { auth: { token } });
+  for (const e of escuchas) socket.on(e.evento, e.handler);
   return socket;
+}
+
+/** Escucha un evento en vivo aunque la conexión todavía no esté abierta. */
+export function useEventoSocket<T = any>(evento: string, handler: (data: T) => void) {
+  useEffect(() => {
+    const entrada = { evento, handler };
+    escuchas.add(entrada);
+    socket?.on(evento, handler);
+    return () => {
+      escuchas.delete(entrada);
+      socket?.off(evento, handler);
+    };
+  }, [evento, handler]);
 }
 
 export function disconnectSocket() {

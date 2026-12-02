@@ -72,16 +72,9 @@ export default function Suscripcion() {
   const diasRestantes = calcularDiasRestantes();
   const estaEnTrial = empresa?.planSuscripcion === "TRIAL";
 
+  // Antes llevaba a enlaces de Wompi de ejemplo que no existían: ahora va al pago real.
   const manejarPlan = (plan: Plan) => {
-    // TODO: Reemplazar con URLs reales de Wompi para cada plan
-    const urlPorPlan: Record<string, string> = {
-      "mensual": "https://checkout.wompi.co/PLAN_MENSUAL_LINK",
-      "trimestral": "https://checkout.wompi.co/PLAN_TRIMESTRAL_LINK",
-      "anual": "https://checkout.wompi.co/PLAN_ANUAL_LINK",
-    };
-
-    const urlWompi = urlPorPlan[plan.id] || "https://checkout.wompi.co/";
-    window.location.href = urlWompi;
+    navigate("/checkout", { state: { plan: String(plan.id).toUpperCase() } });
   };
 
   return (

@@ -105,6 +105,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
         bloqueada_por_admin: true,
         razon_bloqueo: true,
         fecha_ultimo_bloqueo: true,
+        etiquetas: true,
         shopifyConfig: { select: { shopDomain: true } },
         metaConfig: { select: { id: true } },
       },
@@ -142,6 +143,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
       id: empresa.id,
       nombre: empresa.nombre,
       fechaRegistro: empresa.fechaRegistro,
+      etiquetas: empresa.etiquetas,
       suscripcion: {
         plan: empresa.planSuscripcion,
         planNombre: NOMBRE_PLAN[empresa.planSuscripcion] ?? empresa.planSuscripcion,

@@ -3,6 +3,11 @@ import { Server as SocketIOServer } from "socket.io";
 import jwt from "jsonwebtoken";
 import type { InventarioActualizadoEvent, VentaCreadaEvent, PedidoShopifyEvent } from "@sistema-pos/shared";
 import type { JwtPayload } from "./jwt.js";
+import { prisma } from "./prisma.js";
+import { esSuperAdmin } from "./super-admin.js";
+
+// Sala del dueño de la plataforma: recibe los avisos del panel (soporte, errores) esté donde esté.
+const SALA_DUENO = "plataforma:dueno";
 
 let io: SocketIOServer | undefined;
 
@@ -21,6 +26,7 @@ export function initWebSocket(server: HttpServer) {
     try {
       const payload = jwt.verify(token, process.env.JWT_SECRET ?? "dev-secret-change-me") as JwtPayload;
       socket.data.empresaId = payload.empresaId;
+      socket.data.usuarioId = payload.usuarioId;
       next();
     } catch {
       next(new Error("Token invalido"));
@@ -30,6 +36,15 @@ export function initWebSocket(server: HttpServer) {
   io.on("connection", (socket) => {
     const empresaId = socket.data.empresaId as string;
     socket.join(empresaRoom(empresaId));
+    const usuarioId = socket.data.usuarioId as string | undefined;
+    if (usuarioId) {
+      prisma.usuario
+        .findUnique({ where: { id: usuarioId }, select: { email: true } })
+        .then((u) => {
+          if (u && esSuperAdmin(u)) socket.join(SALA_DUENO);
+        })
+        .catch(() => {});
+    }
   });
 
   return io;
@@ -62,4 +77,14 @@ export function emitMensajeNuevo(
   }
 ) {
   io?.to(empresaRoom(empresaId)).emit("mensajeria:mensaje", payload);
+}
+
+/** Aviso en vivo al dueño de la plataforma (si tiene CENTRALA abierto). */
+export function emitAlDueno(evento: string, payload: unknown) {
+  io?.to(SALA_DUENO).emit(evento, payload);
+}
+
+/** Aviso en vivo a todos los usuarios conectados de un negocio. */
+export function emitAEmpresa(empresaId: string, evento: string, payload: unknown) {
+  io?.to(empresaRoom(empresaId)).emit(evento, payload);
 }

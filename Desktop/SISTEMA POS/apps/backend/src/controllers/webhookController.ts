@@ -6,6 +6,7 @@ import { acreditarPaquete, PAQUETES } from "../lib/facturacion.js";
 import { validarCorreoNuevo } from "../lib/correos.js";
 import { calcularNuevoVencimiento } from "../lib/suscripcion.js";
 import { facturarCobroEnSegundoPlano } from "../lib/facturacion-centrala.js";
+import { registrarUsoCupon } from "../lib/cupones.js";
 
 
 /**
@@ -66,6 +67,7 @@ async function procesarPagoAprobado(transaccion: any) {
     });
     throw error;
   }
+  await registrarUsoCupon(pago.cuponCodigo);
   // Factura electrónica de CENTRALA por este cobro (si su cuenta de TFactura está conectada).
   facturarCobroEnSegundoPlano(pago.id);
 }

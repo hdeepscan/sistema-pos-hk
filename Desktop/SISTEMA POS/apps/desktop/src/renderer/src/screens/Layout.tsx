@@ -12,6 +12,9 @@ import { ThemeToggle } from "../components/ThemeToggle";
 import { InstalarAppBanner } from "../components/InstalarAppBanner";
 import { ToastContainer } from "../components/ToastContainer";
 import { AvisosMensajes } from "../components/AvisosMensajes";
+import { BotonSoporte } from "../components/soporte/SoporteCliente";
+import { AnunciosBanner } from "../components/AnunciosBanner";
+import { renovarPushSiHayPermiso } from "../lib/push";
 import { SubscriptionCard } from "../components/SubscriptionCard";
 import { SubscriptionGuard } from "../components/SubscriptionGuard";
 import {
@@ -57,6 +60,10 @@ interface LayoutProps extends PropsWithChildren {
 
 export default function Layout({ children, isMobile = false, setIsMobile }: LayoutProps) {
   const { empresa, sucursales, sucursalActivaId, usuario, logout } = useSesionStore();
+  // Si ya había dado permiso de notificaciones, se mantiene la suscripción al día.
+  useEffect(() => {
+    void renovarPushSiHayPermiso();
+  }, []);
   const [mostrarMenuVistaToggle, setMostrarMenuVistaToggle] = useState(false);
   const puedeVerCreditos = usePermiso("creditos.administrar");
   const puedeAdministrarUsuarios = usePermiso("usuarios.administrar");
@@ -537,6 +544,8 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
           </button>
         )}
 
+        {!usuario?.esSuperAdmin && <BotonSoporte />}
+
         <button className="secondary" onClick={cerrarSesion} type="button" style={{ marginTop: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           <LogOut size={20} />
           <span>Cerrar sesion</span>
@@ -544,6 +553,7 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
       </aside>
 
       <main className="main-content">
+        <AnunciosBanner />
         {isMobile && <InstalarAppBanner />}
         {update && (update.estado === "disponible" || update.estado === "descargando" || update.estado === "listo-para-instalar") && (
           <div className="card" style={{ marginBottom: 16, borderLeft: "4px solid var(--brand, #4f46e5)" }}>

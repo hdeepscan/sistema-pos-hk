@@ -146,6 +146,9 @@ model Empresa {
   cotizaciones           Cotizacion[]
   licencia               Licencia?
 
+  // Panel de CENTRALA (CRM sencillo): etiquetas del cliente, p. ej. "VIP", "Pidió factura".
+  etiquetas String[] @default([])
+
   @@map("empresas")
 }
 
@@ -1187,6 +1190,10 @@ model Pago {
   // Datos temporales de registro para flujo de registro (JSON stringified con empresaNombre, adminNombre, adminEmail, adminPassword)
   datosRegistro String?
 
+  // Cupón de descuento usado en este pago (si hubo).
+  cuponCodigo    String?
+  descuentoCupon Decimal? @db.Decimal(14, 2)
+
   creado      DateTime @default(now())
   actualizado DateTime @updatedAt
 
@@ -1651,4 +1658,133 @@ model LineaNomina {
 
   @@unique([periodoId, empleadoId])
   @@map("lineas_nomina")
+}
+
+// ---------- Panel de CENTRALA (dueño de la plataforma) ----------
+
+// Cupones de descuento para los planes de CENTRALA.
+model Cupon {
+  id             String    @id @default(uuid())
+  codigo         String    @unique // en MAYÚSCULAS, p. ej. NAVIDAD20
+  descripcion    String?
+  tipo           String    @default("PORCENTAJE") // PORCENTAJE | VALOR
+  valor          Decimal   @db.Decimal(14, 2)
+  planes         String[]  @default([]) // vacío = todos los planes
+  soloPrimerPago Boolean   @default(false)
+  usosMaximos    Int?
+  usos           Int       @default(0)
+  vence          DateTime?
+  activo         Boolean   @default(true)
+  creadoEn       DateTime  @default(now())
+
+  @@map("cupones")
+}
+
+// Avisos que el dueño muestra dentro de CENTRALA a sus clientes.
+model Anuncio {
+  id         String    @id @default(uuid())
+  titulo     String
+  mensaje    String
+  tipo       String    @default("INFO") // INFO | NOVEDAD | MANTENIMIENTO
+  dirigidoA  String    @default("TODOS") // TODOS | PRUEBA | PAGANDO | VENCIDOS | ELEGIDOS
+  empresaIds String[]  @default([])
+  desde      DateTime  @default(now())
+  hasta      DateTime?
+  activo     Boolean   @default(true)
+  creadoEn   DateTime  @default(now())
+
+  @@index([activo, desde])
+  @@map("anuncios")
+}
+
+// Notas y seguimientos del dueño sobre cada cliente (CRM sencillo).
+model NotaCliente {
+  id         String    @id @default(uuid())
+  empresaId  String
+  texto      String
+  autorId    String
+  recordarEn DateTime? // fecha de seguimiento ("llamar el lunes")
+  hecho      Boolean   @default(false)
+  creadoEn   DateTime  @default(now())
+
+  @@index([empresaId, creadoEn])
+  @@index([hecho, recordarEn])
+  @@map("notas_clientes")
+}
+
+// Recordatorios de renovación automáticos ya enviados (para no repetirlos).
+model RecordatorioRenovacion {
+  id        String   @id @default(uuid())
+  empresaId String
+  clave     String // vencimiento + umbral, p. ej. "2026-12-31:7"
+  creadoEn  DateTime @default(now())
+
+  @@unique([empresaId, clave])
+  @@map("recordatorios_renovacion")
+}
+
+// Chat de soporte entre cada negocio y CENTRALA.
+model ConversacionSoporte {
+  id              String   @id @default(uuid())
+  empresaId       String   @unique
+  estado          String   @default("ABIERTA") // ABIERTA | CERRADA
+  noLeidosAdmin   Int      @default(0)
+  noLeidosCliente Int      @default(0)
+  ultimoMensajeEn DateTime @default(now())
+  creadoEn        DateTime @default(now())
+
+  mensajes MensajeSoporte[]
+
+  @@index([ultimoMensajeEn])
+  @@map("conversaciones_soporte")
+}
+
+model MensajeSoporte {
+  id             String              @id @default(uuid())
+  conversacionId String
+  conversacion   ConversacionSoporte @relation(fields: [conversacionId], references: [id], onDelete: Cascade)
+  deAdmin        Boolean             @default(false)
+  autorId        String
+  autorNombre    String
+  texto          String
+  creadoEn       DateTime            @default(now())
+
+  @@index([conversacionId, creadoEn])
+  @@map("mensajes_soporte")
+}
+
+// Suscripciones a notificaciones push del navegador (por usuario y dispositivo).
+model SuscripcionPush {
+  id        String   @id @default(uuid())
+  usuarioId String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  creadoEn  DateTime @default(now())
+
+  @@index([usuarioId])
+  @@map("suscripciones_push")
+}
+
+// Errores del servidor para el centro de alertas del panel.
+model ErrorPlataforma {
+  id        String   @id @default(uuid())
+  origen    String // SERVIDOR | FACTURACION | WEBHOOK | TAREA
+  mensaje   String
+  detalle   String?
+  ruta      String?
+  empresaId String?
+  creadoEn  DateTime @default(now())
+
+  @@index([creadoEn])
+  @@map("errores_plataforma")
+}
+
+// Ajustes de la plataforma (llaves de notificaciones push, interruptores del panel).
+model ConfigPlataforma {
+  clave       String   @id
+  valor       String
+  actualizado DateTime @updatedAt
+
+  @@map("config_plataforma")
 }

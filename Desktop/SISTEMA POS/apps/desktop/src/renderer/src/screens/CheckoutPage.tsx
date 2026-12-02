@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { notif } from "../lib/notificationService";
 import { useSesionStore } from "../lib/store";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 interface Plan {
   tipoPlan: "TRIAL_5D" | "MENSUAL" | "TRIMESTRAL" | "ANUAL";
@@ -30,9 +30,39 @@ export default function CheckoutPage({ onBack, isRegistration = false }: Checkou
   const { registroDatos, limpiarRegistroDatos, empresa } = useSesionStore();
   const [planesCompletos, setPlanesCompletos] = useState<Plan[]>([]);
   const [cargando, setCargando] = useState(true);
-  const [planSeleccionado, setPlanSeleccionado] = useState<string>(isRegistration ? "TRIAL_5D" : "MENSUAL");
+  const location = useLocation();
+  const planInicial = (location.state as { plan?: string } | null)?.plan;
+  const [planSeleccionado, setPlanSeleccionado] = useState<string>(
+    isRegistration ? "TRIAL_5D" : planInicial && ["MENSUAL", "TRIMESTRAL", "ANUAL"].includes(planInicial) ? planInicial : "MENSUAL"
+  );
   const [usuariosAdicionales, setUsuariosAdicionales] = useState(0);
   const [procesando, setProcesando] = useState(false);
+  // Cupón de descuento
+  const [codigoCupon, setCodigoCupon] = useState("");
+  const [cupon, setCupon] = useState<{ codigo: string; descuento: number; descripcion: string } | null>(null);
+  const [errorCupon, setErrorCupon] = useState<string | null>(null);
+  const [validandoCupon, setValidandoCupon] = useState(false);
+
+  // Al cambiar de plan, el cupón se vuelve a validar.
+  useEffect(() => {
+    setCupon(null);
+    setErrorCupon(null);
+  }, [planSeleccionado]);
+
+  async function aplicarCupon() {
+    if (!codigoCupon.trim()) return;
+    setValidandoCupon(true);
+    setErrorCupon(null);
+    try {
+      const { data } = await api.post("/pagos/cupon/validar", { codigo: codigoCupon, tipoPlan: planSeleccionado });
+      setCupon({ codigo: data.codigo, descuento: data.descuento, descripcion: data.descripcion });
+    } catch (err: any) {
+      setCupon(null);
+      setErrorCupon(err?.response?.data?.error || "No se pudo validar el cupón");
+    } finally {
+      setValidandoCupon(false);
+    }
+  }
 
   // Cargar planes
   useEffect(() => {
@@ -119,7 +149,8 @@ export default function CheckoutPage({ onBack, isRegistration = false }: Checkou
   const planActual = planesFiltrados.find((p) => p.tipoPlan === planSeleccionado);
   const montoBase = planActual?.precioFinal || 0;
   const montoAdicional = (planActual?.precioXUsuarioAdicional || 0) * usuariosAdicionales;
-  const montoTotal = montoBase + montoAdicional;
+  const descuentoCupon = cupon?.descuento ?? 0;
+  const montoTotal = montoBase - descuentoCupon + montoAdicional;
 
   const crearCheckout = async () => {
     if (!planSeleccionado) {
@@ -158,6 +189,7 @@ export default function CheckoutPage({ onBack, isRegistration = false }: Checkou
           password: isRegistration ? registroDatos?.adminPassword : "",
           isRegistration,
           empresaId, // Agregar para renovaciones
+          ...(cupon ? { cupon: cupon.codigo } : {}),
         }
       );
 
@@ -330,12 +362,61 @@ export default function CheckoutPage({ onBack, isRegistration = false }: Checkou
           </div>
         )}
 
+        {/* Cupón */}
+        {planActual && planActual.tipoPlan !== "TRIAL_5D" && (
+          <div style={{ marginBottom: 16 }}>
+            <label style={styles.sectionTitle}>¿Tienes un cupón?</label>
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <input
+                value={codigoCupon}
+                onChange={(e) => {
+                  setCodigoCupon(e.target.value.toUpperCase());
+                  setErrorCupon(null);
+                }}
+                onKeyDown={(e) => e.key === "Enter" && aplicarCupon()}
+                placeholder="CÓDIGO"
+                disabled={!!cupon}
+                style={{ flex: 1, padding: "10px 12px", borderRadius: 8, border: "1px solid #CBD5E1", fontSize: 14, textTransform: "uppercase" }}
+              />
+              {cupon ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCupon(null);
+                    setCodigoCupon("");
+                  }}
+                  style={{ padding: "10px 14px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#fff", cursor: "pointer" }}
+                >
+                  Quitar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={aplicarCupon}
+                  disabled={validandoCupon || !codigoCupon.trim()}
+                  style={{ padding: "10px 14px", borderRadius: 8, border: "none", background: "#0F172A", color: "#fff", cursor: "pointer" }}
+                >
+                  {validandoCupon ? "…" : "Aplicar"}
+                </button>
+              )}
+            </div>
+            {cupon && <p style={{ color: "#15803d", fontSize: 13, margin: "6px 0 0" }}>✓ Cupón {cupon.codigo}: {cupon.descripcion}</p>}
+            {errorCupon && <p style={{ color: "#b91c1c", fontSize: 13, margin: "6px 0 0" }}>{errorCupon}</p>}
+          </div>
+        )}
+
         {/* Resumen */}
         <div style={styles.resumenBox}>
           <div style={styles.resumenRow}>
             <span>Plan {planSeleccionado}</span>
             <span>${montoBase.toLocaleString("es-CO")}</span>
           </div>
+          {descuentoCupon > 0 && (
+            <div style={{ ...styles.resumenRow, color: "#15803d" }}>
+              <span>Descuento cupón {cupon?.codigo}</span>
+              <span>−${descuentoCupon.toLocaleString("es-CO")}</span>
+            </div>
+          )}
           {usuariosAdicionales > 0 && (
             <div style={styles.resumenRow}>
               <span>{usuariosAdicionales} usuarios adicionales</span>

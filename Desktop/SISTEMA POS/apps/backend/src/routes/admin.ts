@@ -80,6 +80,7 @@ export default async function adminRoutes(app: FastifyInstance) {
             bloqueada_por_admin: true,
             razon_bloqueo: true,
             fechaRegistro: true,
+            etiquetas: true,
             usuarios: {
               select: { id: true, email: true, nombre: true },
               where: { rol: "ADMIN" },
@@ -132,6 +133,7 @@ export default async function adminRoutes(app: FastifyInstance) {
           ultima_venta: mUltima.get(c.id)?._max.fecha ?? null,
           total_pagado: Number(mPagos.get(c.id)?._sum.monto ?? 0),
           ultimo_pago: mPagos.get(c.id)?._max.fechaPago ?? null,
+          etiquetas: c.etiquetas,
         };
       });
 

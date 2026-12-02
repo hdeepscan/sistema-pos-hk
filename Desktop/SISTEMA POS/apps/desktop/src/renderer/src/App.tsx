@@ -46,6 +46,14 @@ import EliminarDatos from "./screens/legal/EliminarDatos";
 import CheckoutPage from "./screens/CheckoutPage";
 import Suscripcion from "./screens/Suscripcion";
 import SuperAdminAnalytics from "./screens/SuperAdminAnalytics";
+import AdminAlertas from "./screens/admin/AdminAlertas";
+import { AdminNav } from "./screens/admin/AdminNav";
+import AdminSoporte from "./screens/admin/AdminSoporte";
+import AdminMetricas from "./screens/admin/AdminMetricas";
+import AdminRiesgo from "./screens/admin/AdminRiesgo";
+import AdminPlanes from "./screens/admin/AdminPlanes";
+import AdminAnuncios from "./screens/admin/AdminAnuncios";
+import AdminContador from "./screens/admin/AdminContador";
 import ResetPassword from "./screens/ResetPassword";
 import PerfilSettings from "./screens/PerfilSettings";
 import PoliticaPrivacidad from "./screens/legal/PoliticaPrivacidad";
@@ -221,7 +229,8 @@ export default function App() {
           path="/centrala-admin/facturacion"
           element={
             <ProtectedAdminRoute>
-              <div style={{ padding: 20, maxWidth: 1200, margin: "0 auto" }}>
+              <div className="ap">
+                <AdminNav />
                 <AdminFacturacion />
               </div>
             </ProtectedAdminRoute>
@@ -232,6 +241,62 @@ export default function App() {
           element={
             <ProtectedAdminRoute>
               <ProveedoresAnalytics />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/centrala-admin/alertas"
+          element={
+            <ProtectedAdminRoute>
+              <AdminAlertas />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/centrala-admin/soporte"
+          element={
+            <ProtectedAdminRoute>
+              <AdminSoporte />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/centrala-admin/metricas"
+          element={
+            <ProtectedAdminRoute>
+              <AdminMetricas />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/centrala-admin/riesgo"
+          element={
+            <ProtectedAdminRoute>
+              <AdminRiesgo />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/centrala-admin/planes"
+          element={
+            <ProtectedAdminRoute>
+              <AdminPlanes />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/centrala-admin/anuncios"
+          element={
+            <ProtectedAdminRoute>
+              <AdminAnuncios />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/centrala-admin/contador"
+          element={
+            <ProtectedAdminRoute>
+              <AdminContador />
             </ProtectedAdminRoute>
           }
         />

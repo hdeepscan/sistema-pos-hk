@@ -4,6 +4,7 @@
 
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { prisma } from "../lib/prisma.js";
+import { validarCupon } from "../lib/cupones.js";
 import { wompiService } from "../services/wompiService.js";
 import { crearLicenciaPagada, registrarPago } from "../services/licenseService.js";
 import { hashPassword } from "../lib/password.js";
@@ -185,7 +186,7 @@ export async function crearCheckout(
   try {
     const usuario = (request as any).usuario;
     const empresaIdAuth = (request as any).empresaId;
-    const { tipoPlan, usuariosAdicionales = 0, email, nombre, isRegistration, empresaNombre, password } = request.body as any;
+    const { tipoPlan, usuariosAdicionales = 0, email, nombre, isRegistration, empresaNombre, password, cupon } = request.body as any;
 
     // Validar plan
     if (!["TRIAL_5D", "MENSUAL", "TRIMESTRAL", "ANUAL"].includes(tipoPlan)) {
@@ -250,7 +251,16 @@ export async function crearCheckout(
     const precioXUsuario = typeof precioPlan.precioXUsuarioAdicional === "number"
       ? precioPlan.precioXUsuarioAdicional
       : Number(precioPlan.precioXUsuarioAdicional);
-    const montoTotal = precioFinal + (usuariosAdicionales * precioXUsuario);
+    // Cupón de descuento (sobre el valor del plan, no sobre los usuarios adicionales).
+    let descuentoCupon = 0;
+    let cuponCodigo: string | null = null;
+    if (cupon) {
+      const r = await validarCupon(cupon, tipoPlan, precioFinal, actualEmpresaId ?? null);
+      if (!r.ok) return reply.status(400).send({ error: r.error });
+      descuentoCupon = r.descuento ?? 0;
+      cuponCodigo = r.codigo ?? null;
+    }
+    const montoTotal = precioFinal - descuentoCupon + (usuariosAdicionales * precioXUsuario);
 
     // Crear orden de pago
     const referenciaPago = `POS-${actualEmpresaId}-${Date.now()}`;
@@ -289,6 +299,8 @@ export async function crearCheckout(
         tipoPlan,
         usuariosAdicionales,
         datosRegistro: datosRegistroJson,
+        cuponCodigo,
+        descuentoCupon: descuentoCupon > 0 ? descuentoCupon : null,
       },
     });
 

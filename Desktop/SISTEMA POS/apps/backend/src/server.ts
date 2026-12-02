@@ -42,6 +42,11 @@ import { mensajeriaRoutes, mensajeriaCallbackRoutes } from "./routes/mensajeria.
 import { webhooksMetaRoutes } from "./routes/webhooks-meta.js";
 import adminRoutes from "./routes/admin.js";
 import { adminSuscripcionesRoutes } from "./routes/admin-suscripciones.js";
+import { adminPlataformaRoutes } from "./routes/admin-plataforma.js";
+import { soporteRoutes } from "./routes/soporte.js";
+import { plataformaPublicaRoutes } from "./routes/plataforma-publica.js";
+import { registrarErrorPlataforma } from "./lib/plataforma.js";
+import { iniciarRecordatorios } from "./lib/recordatorios.js";
 import { iniciarPollerShopify } from "./lib/poller.js";
 import { facturacionRoutes } from "./routes/facturacion.js";
 import { nominaRoutes } from "./routes/nomina.js";
@@ -52,6 +57,26 @@ import { iniciarShopifyQueueWorker } from "./lib/shopify-queue-worker.js";
 // bodyLimit ampliado para permitir subir imagenes de producto en base64 y
 // restaurar backups (.sql) de varios negocios/años de historial.
 const app = Fastify({ logger: true, bodyLimit: 200 * 1024 * 1024 });
+
+// Los errores 500 quedan registrados para el centro de alertas del panel de CENTRALA.
+app.setErrorHandler((errorCrudo, request, reply) => {
+  const error = errorCrudo as Error;
+  const estado = (error as any).statusCode ?? 500;
+  if (estado >= 500) {
+    registrarErrorPlataforma({
+      origen: "SERVIDOR",
+      mensaje: error.message || "Error interno",
+      detalle: error.stack,
+      ruta: `${request.method} ${request.url.split("?")[0]}`,
+      empresaId: (request as any).user?.empresaId ?? null,
+    });
+  }
+  reply.status(estado).send(error);
+});
+process.on("unhandledRejection", (motivo) => {
+  console.error("[servidor] Promesa rechazada sin manejar:", motivo);
+  registrarErrorPlataforma({ origen: "SERVIDOR", mensaje: `Promesa sin manejar: ${motivo instanceof Error ? motivo.message : String(motivo)}`, detalle: motivo instanceof Error ? motivo.stack : undefined });
+});
 
 await app.register(cors, { origin: process.env.CORS_ORIGIN ?? "*" });
 await registerJwt(app);
@@ -92,6 +117,9 @@ await app.register(facturacionRoutes);
 await app.register(nominaRoutes);
 await app.register(adminRoutes, { prefix: "/admin" });
 await app.register(adminSuscripcionesRoutes, { prefix: "/admin" });
+await app.register(adminPlataformaRoutes, { prefix: "/admin" });
+await app.register(soporteRoutes);
+await app.register(plataformaPublicaRoutes);
 
 app.get("/health", async () => ({ ok: true }));
 
@@ -220,6 +248,7 @@ initWebSocket(app.server);
 iniciarPollerShopify();
 iniciarFacturacionElectronica();
 void revisarCorreoDueno();
+iniciarRecordatorios();
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   console.error(
     "[seguridad] ⚠️⚠️ JWT_SECRET no está configurada o es muy corta: cualquiera podría fabricar sesiones. Configúrala en Railway con un valor largo y aleatorio."

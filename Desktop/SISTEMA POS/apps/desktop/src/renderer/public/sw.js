@@ -9,7 +9,7 @@
  *   Solo si no hay internet se muestra la última versión guardada.
  * - /assets/* tienen hash en el nombre, así que se sirven desde caché sin miedo.
  */
-const VERSION = "centrala-pwa-v1";
+const VERSION = "centrala-pwa-v2";
 const CACHE_APP = `${VERSION}-app`;
 const CACHE_ASSETS = `${VERSION}-assets`;
 
@@ -101,4 +101,41 @@ self.addEventListener("fetch", (event) => {
     );
   }
   // Todo lo demás (API, socket.io, webhooks): sin tocar.
+});
+
+// ---------- Notificaciones push (soporte, avisos del panel, renovación) ----------
+self.addEventListener("push", (event) => {
+  let datos = {};
+  try {
+    datos = event.data ? event.data.json() : {};
+  } catch (e) {
+    datos = { titulo: "CENTRALA", cuerpo: event.data ? event.data.text() : "" };
+  }
+  const titulo = datos.titulo || "CENTRALA";
+  event.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: datos.cuerpo || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: datos.etiqueta || undefined,
+      renotify: !!datos.etiqueta,
+      data: { url: datos.url || "#/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const destino = new URL("/" + String((event.notification.data && event.notification.data.url) || "#/").replace(/^\/+/, ""), self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => {
+      for (const v of ventanas) {
+        if (v.url.startsWith(self.location.origin) && "focus" in v) {
+          v.navigate(destino).catch(() => {});
+          return v.focus();
+        }
+      }
+      return self.clients.openWindow(destino);
+    })
+  );
 });

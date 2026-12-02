@@ -17,7 +17,8 @@ export function ProtectedAdminRoute({ children }: ProtectedAdminRouteProps) {
   }
 
   // Check if user email matches super admin email
-  if (usuario.email !== SUPER_ADMIN_EMAIL) {
+  // El servidor dice quién es el dueño (esSuperAdmin); el correo queda como respaldo para sesiones viejas.
+  if (usuario.esSuperAdmin !== true && usuario.email !== SUPER_ADMIN_EMAIL) {
     console.warn(`⚠️ SECURITY: Unauthorized access attempt to /centrala-admin by ${usuario.email}`);
 
     return (

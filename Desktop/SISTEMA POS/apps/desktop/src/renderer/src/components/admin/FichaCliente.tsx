@@ -59,6 +59,7 @@ type Ficha = {
   id: string;
   nombre: string;
   fechaRegistro: string;
+  etiquetas: string[];
   suscripcion: {
     plan: string;
     planNombre: string;
@@ -121,7 +122,7 @@ export default function FichaCliente({
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [tab, setTab] = useState<"resumen" | "usuarios" | "pagos" | "historial">("resumen");
+  const [tab, setTab] = useState<"resumen" | "notas" | "usuarios" | "pagos" | "historial">("resumen");
   const [accion, setAccion] = useState<Accion>(null);
   const [guardando, setGuardando] = useState(false);
   const [form, setForm] = useState({
@@ -208,6 +209,12 @@ export default function FichaCliente({
                 {s.bloqueada && <div className="fc-estado-texto">Bloqueada{s.razonBloqueo ? `: ${s.razonBloqueo}` : ""}</div>}
               </div>
             </div>
+
+            <Etiquetas
+              empresaId={empresaId}
+              iniciales={ficha.etiquetas ?? []}
+              onCambio={onCambio}
+            />
 
             <div className="fc-acciones">
               <button className="btn-primary" onClick={() => setAccion(accion === "pago" ? null : "pago")}>
@@ -403,6 +410,7 @@ export default function FichaCliente({
               {(
                 [
                   ["resumen", "Resumen"],
+                  ["notas", "Notas"],
                   ["usuarios", `Usuarios (${ficha.usuarios.length})`],
                   ["pagos", `Pagos (${ficha.pagos.length})`],
                   ["historial", "Historial"],
@@ -477,6 +485,8 @@ export default function FichaCliente({
               </>
             )}
 
+            {tab === "notas" && <Notas empresaId={empresaId} />}
+
             {tab === "usuarios" && (
               <ul className="fc-lista">
                 {ficha.usuarios.map((u) => (
@@ -547,6 +557,180 @@ export default function FichaCliente({
         )}
       </div>
     </>
+  );
+}
+
+const SUGERIDAS = ["VIP", "Pidió factura", "Llamar", "Moroso", "Referido", "Nuevo"];
+
+function Etiquetas({ empresaId, iniciales, onCambio }: { empresaId: string; iniciales: string[]; onCambio: () => void }) {
+  const [lista, setLista] = useState<string[]>(iniciales);
+  const [nueva, setNueva] = useState("");
+  useEffect(() => {
+    setLista(iniciales);
+  }, [iniciales.join("|")]);
+
+  async function guardar(siguiente: string[]) {
+    const anterior = lista;
+    setLista(siguiente);
+    try {
+      const { data } = await api.put(`/admin/clientes/${empresaId}/etiquetas`, { etiquetas: siguiente });
+      setLista(data.etiquetas);
+      onCambio();
+    } catch {
+      setLista(anterior);
+    }
+  }
+
+  return (
+    <div className="fc-etiquetas">
+      {lista.map((t) => (
+        <span key={t} className="fc-etiqueta">
+          {t}
+          <button type="button" aria-label={`Quitar ${t}`} onClick={() => guardar(lista.filter((x) => x !== t))}>
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        className="fc-etiqueta-input"
+        value={nueva}
+        list="fc-etiquetas-sugeridas"
+        placeholder="+ etiqueta"
+        maxLength={30}
+        onChange={(e) => setNueva(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && nueva.trim()) {
+            e.preventDefault();
+            if (!lista.includes(nueva.trim())) guardar([...lista, nueva.trim()]);
+            setNueva("");
+          }
+        }}
+      />
+      <datalist id="fc-etiquetas-sugeridas">
+        {SUGERIDAS.filter((x) => !lista.includes(x)).map((x) => (
+          <option key={x} value={x} />
+        ))}
+      </datalist>
+    </div>
+  );
+}
+
+interface Nota {
+  id: string;
+  texto: string;
+  recordarEn: string | null;
+  hecho: boolean;
+  creadoEn: string;
+}
+
+function Notas({ empresaId }: { empresaId: string }) {
+  const [notas, setNotas] = useState<Nota[] | null>(null);
+  const [texto, setTexto] = useState("");
+  const [recordar, setRecordar] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const cargar = () =>
+    api
+      .get<Nota[]>(`/admin/clientes/${empresaId}/notas`)
+      .then(({ data }) => setNotas(data))
+      .catch((err) => setError(mensajeError(err, "No se pudieron cargar las notas")));
+  useEffect(() => {
+    cargar();
+  }, [empresaId]);
+
+  async function agregar() {
+    if (!texto.trim()) return;
+    setError(null);
+    try {
+      await api.post(`/admin/clientes/${empresaId}/notas`, { texto, recordarEn: recordar || null });
+      setTexto("");
+      setRecordar("");
+      cargar();
+    } catch (err) {
+      setError(mensajeError(err, "No se pudo guardar la nota"));
+    }
+  }
+
+  const hoy = new Date();
+  return (
+    <div>
+      <div className="fc-form">
+        <textarea
+          className="form-input"
+          rows={2}
+          maxLength={2000}
+          placeholder="Ej.: Llamé y dijo que renueva el viernes. Le interesa la facturación electrónica."
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+        />
+        <div className="fc-fila" style={{ alignItems: "flex-end" }}>
+          <label>
+            Recordarme (opcional)
+            <input className="form-input" type="date" value={recordar} onChange={(e) => setRecordar(e.target.value)} />
+          </label>
+          <button className="btn-primary" onClick={agregar} disabled={!texto.trim()}>
+            Guardar nota
+          </button>
+        </div>
+        <p className="fc-ayuda">Los seguimientos con fecha te aparecen en el Centro de alertas ese día.</p>
+      </div>
+      {error && <p className="error-text">{error}</p>}
+      {notas === null ? (
+        <div className="fc-vacio">Cargando…</div>
+      ) : notas.length === 0 ? (
+        <div className="fc-vacio">Sin notas todavía.</div>
+      ) : (
+        <ul className="fc-lista">
+          {notas.map((n) => {
+            const vencida = n.recordarEn && !n.hecho && new Date(n.recordarEn) <= hoy;
+            return (
+              <li key={n.id} style={{ opacity: n.hecho ? 0.55 : 1 }}>
+                <span>
+                  <span style={{ whiteSpace: "pre-wrap" }}>{n.texto}</span>
+                  <br />
+                  <small>
+                    {fechaHora(n.creadoEn)}
+                    {n.recordarEn && (
+                      <span className={vencida ? "fc-mal" : ""}>
+                        {" "}
+                        · {n.hecho ? "Seguimiento hecho" : `Recordar el ${fecha(n.recordarEn)}`}
+                      </span>
+                    )}
+                  </small>
+                </span>
+                <span className="fc-der">
+                  {n.recordarEn && (
+                    <button
+                      type="button"
+                      className="fc-chip"
+                      style={{ fontSize: 11 }}
+                      onClick={async () => {
+                        await api.patch(`/admin/notas/${n.id}`, { hecho: !n.hecho });
+                        cargar();
+                      }}
+                    >
+                      {n.hecho ? "Reabrir" : "Hecho ✓"}
+                    </button>
+                  )}{" "}
+                  <button
+                    type="button"
+                    className="fc-chip"
+                    style={{ fontSize: 11 }}
+                    onClick={async () => {
+                      if (!window.confirm("¿Borrar esta nota?")) return;
+                      await api.delete(`/admin/notas/${n.id}`);
+                      cargar();
+                    }}
+                  >
+                    Borrar
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
