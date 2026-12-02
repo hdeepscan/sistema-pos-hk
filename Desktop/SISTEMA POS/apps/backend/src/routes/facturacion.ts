@@ -310,10 +310,11 @@ export async function facturacionRoutes(app: FastifyInstance) {
     const parsed = ConfigSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "Datos inválidos" });
     const { preciosIncluyenIva, ...resto } = parsed.data;
+    // TFactura confirmó que la clave pública es distinta en cada cuenta: siempre se piden las 4.
     const propias = !!(resto.usuario && resto.password && resto.clavePublica);
-    if (!propias && !appGlobalConfigurada()) {
+    if (!propias) {
       return reply.code(400).send({
-        error: "Escribe las 4 claves de la aplicación de TFactura de esta empresa (la aplicación general de CENTRALA aún no está configurada en Railway).",
+        error: "Escribe las 4 claves de la cuenta de TFactura de esta empresa (en TFactura: Aplicaciones → API).",
       });
     }
     const credenciales: CredencialesTFactura = propias ? (resto as CredencialesTFactura) : { ...appGlobal()!, identificador: resto.identificador };

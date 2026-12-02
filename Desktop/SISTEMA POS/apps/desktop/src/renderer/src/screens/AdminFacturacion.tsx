@@ -110,10 +110,12 @@ export default function AdminFacturacion() {
       </div>
 
       {error && <p className="error-text">{error}</p>}
-      <p className={`fe-aviso ${appGlobal ? "" : "fe-aviso-alerta"}`}>
-        {appGlobal
-          ? "La aplicación general de CENTRALA en TFactura está configurada: para conectar una empresa basta su identificador de usuario."
-          : "La aplicación general de CENTRALA en TFactura no está configurada en Railway: para conectar cada empresa escribe sus 4 claves."}
+      <p className="fe-aviso">
+        Cada empresa se conecta con las 4 claves de <b>su propia</b> cuenta de TFactura (son distintas en cada cuenta). En
+        TFactura se sacan en <b>Aplicaciones → API</b>, creando una aplicación.{" "}
+        <a href="https://youtu.be/CpO7MfVU78s" target="_blank" rel="noreferrer">
+          Ver el video de TFactura ↗
+        </a>
       </p>
 
       <div className="card">
@@ -212,7 +214,7 @@ export default function AdminFacturacion() {
         )}
       </div>
 
-      {abierta && <DetalleEmpresa fila={abierta} appGlobal={appGlobal} onCerrar={() => setAbierta(null)} onCambio={() => void cargar()} />}
+      {abierta && <DetalleEmpresa fila={abierta} appGlobal={false} onCerrar={() => setAbierta(null)} onCambio={() => void cargar()} />}
     </div>
   );
 }
