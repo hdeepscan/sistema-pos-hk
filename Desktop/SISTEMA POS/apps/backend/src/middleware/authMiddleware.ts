@@ -1,8 +1,7 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma.js";
 import { PERMISOS_POR_ROL } from "@sistema-pos/shared";
 
-const prisma = new PrismaClient();
 
 // Rutas que NO se bloquean aunque la licencia esté vencida
 const RUTAS_PERMITIDAS_VENCIDAS = [

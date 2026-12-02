@@ -93,14 +93,13 @@ export async function enviarEmailBienvenida(
  */
 export async function validarEmailNoExiste(email: string): Promise<boolean> {
   try {
-    const { PrismaClient } = await import("@prisma/client");
-    const prisma = new PrismaClient();
-
-    const usuarioExistente = await prisma.usuario.findUnique({
-      where: { email },
+    // Antes abría una conexión nueva a la base en cada consulta: con varias seguidas se agotaban
+    // las conexiones de PostgreSQL. Ahora usa la conexión compartida.
+    const { prisma } = await import("../lib/prisma.js");
+    const usuarioExistente = await prisma.usuario.findFirst({
+      where: { email: { equals: String(email ?? "").trim().toLowerCase(), mode: "insensitive" } },
+      select: { id: true },
     });
-
-    await prisma.$disconnect();
 
     return !usuarioExistente; // true si NO existe, false si existe
   } catch (error) {

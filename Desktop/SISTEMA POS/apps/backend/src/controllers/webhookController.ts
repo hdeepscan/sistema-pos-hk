@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma.js";
 import { enviarEmailBienvenida } from "../services/emailService.js";
 import crypto from "crypto";
 import { acreditarPaquete, PAQUETES } from "../lib/facturacion.js";
@@ -7,7 +7,6 @@ import { validarCorreoNuevo } from "../lib/correos.js";
 import { calcularNuevoVencimiento } from "../lib/suscripcion.js";
 import { facturarCobroEnSegundoPlano } from "../lib/facturacion-centrala.js";
 
-const prisma = new PrismaClient();
 
 /**
  * POST /api/wompi-webhook (y /api/pagos/webhook)

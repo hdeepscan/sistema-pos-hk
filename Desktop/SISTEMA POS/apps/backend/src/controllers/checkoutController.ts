@@ -3,7 +3,7 @@
  */
 
 import type { FastifyRequest, FastifyReply } from "fastify";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma.js";
 import { wompiService } from "../services/wompiService.js";
 import { crearLicenciaPagada, registrarPago } from "../services/licenseService.js";
 import { hashPassword } from "../lib/password.js";
@@ -11,7 +11,6 @@ import { permisosEfectivos } from "../middleware/authMiddleware.js";
 import { PERMISOS, PERMISOS_POR_ROL } from "@sistema-pos/shared";
 import { validarCorreoNuevo } from "../lib/correos.js";
 
-const prisma = new PrismaClient();
 
 async function construirDatosUsuarioSeguro(datos: any) {
   const { nombre, email, password, rol, permisos } = datos ?? {};

@@ -1,5 +1,5 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma.js";
 import * as bcrypt from "bcrypt";
 import { construirCorreoAcceso, generarPasswordTemporal } from "../lib/email-bienvenida.js";
 import { esSuperAdmin } from "../lib/super-admin.js";
@@ -7,7 +7,6 @@ import { validarCorreoNuevo } from "../lib/correos.js";
 import { borrarEmpresaCompleta, motivoErrorBorrado } from "../lib/borrar-empresa.js";
 import { diasRestantes, estadoSuscripcion, NOMBRE_PLAN, sumarDias } from "../lib/suscripcion.js";
 
-const prisma = new PrismaClient();
 
 // 🔐 Middleware: Verificar Super Admin
 /** Ejecuta una consulta secundaria; si falla, lo registra y devuelve una lista vacía. */

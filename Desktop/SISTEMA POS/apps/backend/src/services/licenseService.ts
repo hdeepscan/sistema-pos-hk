@@ -1,6 +1,6 @@
-import { PrismaClient, EstadoLicencia } from "@prisma/client";
+import { EstadoLicencia } from "@prisma/client";
+import { prisma } from "../lib/prisma.js";
 
-const prisma = new PrismaClient();
 
 export interface ValidacionLicencia {
   valida: boolean;
