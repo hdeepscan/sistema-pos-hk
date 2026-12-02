@@ -96,9 +96,11 @@ export async function avisarDueno(aviso: AvisoPush & { tipo: string; correo?: bo
     const id = await idDueno();
     if (id) await enviarPush([id], aviso);
     if (aviso.correo) {
+      // Correo de avisos configurable en el panel (Alertas → Ajustes); si no hay, el del dueño.
+      const destino = (await leerAjuste("correo_avisos")) || CORREO_DUENO;
       const enlace = `${URL_PLATAFORMA}/${aviso.url ?? "#/centrala-admin"}`;
       await enviarCorreo(
-        CORREO_DUENO,
+        destino,
         aviso.titulo,
         `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a">
 <div style="max-width:520px;margin:auto;background:#fff;border-radius:12px;padding:24px;border:1px solid #e2e8f0">

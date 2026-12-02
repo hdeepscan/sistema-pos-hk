@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { Bell, BellRing, X } from "lucide-react";
+import { NavLink } from "react-router-dom";
+import { Bell, BellRing } from "lucide-react";
 import { api } from "../../lib/api";
 import { useEventoSocket } from "../../lib/socket";
 import { activarPush, pushActivo, pushDisponible } from "../../lib/push";
-import { sonarMensaje } from "../../lib/mensajes-avisos";
 import { estilosPanel } from "./estilosPanel";
 
 // Navegación del panel de CENTRALA + avisos emergentes para el dueño (soporte, errores) y el
@@ -22,19 +21,11 @@ const ENLACES: [string, string][] = [
   ["/centrala-admin/facturacion", "Facturación electrónica"],
 ];
 
-interface Aviso {
-  clave: string;
-  titulo: string;
-  cuerpo: string;
-  url: string | null;
-}
 
 export function AdminNav() {
-  const navigate = useNavigate();
   const [sinLeer, setSinLeer] = useState(0);
   const [alertas, setAlertas] = useState(0);
   const [push, setPush] = useState<"activo" | "inactivo" | "no-disponible">("no-disponible");
-  const [avisos, setAvisos] = useState<Aviso[]>([]);
   const [errorPush, setErrorPush] = useState<string | null>(null);
 
   const contar = useCallback(() => {
@@ -49,23 +40,9 @@ export function AdminNav() {
     return () => clearInterval(t);
   }, [contar]);
 
-  const mostrar = useCallback((titulo: string, cuerpo: string, url: string | null) => {
-    const clave = `${Date.now()}-${Math.random()}`;
-    setAvisos((a) => [...a.slice(-3), { clave, titulo, cuerpo, url }]);
-    setTimeout(() => setAvisos((a) => a.filter((x) => x.clave !== clave)), 9000);
-    sonarMensaje();
-  }, []);
-
-  useEventoSocket(
-    "plataforma:aviso",
-    useCallback(
-      (d: { titulo: string; cuerpo: string; url: string | null }) => {
-        mostrar(d.titulo, d.cuerpo, d.url);
-        contar();
-      },
-      [mostrar, contar]
-    )
-  );
+  // El aviso emergente y el sonido los muestra AvisosDueno (en toda la app); aquí solo se
+  // actualizan los contadores.
+  useEventoSocket("plataforma:aviso", useCallback(() => contar(), [contar]));
 
   return (
     <>
@@ -96,33 +73,6 @@ export function AdminNav() {
       </nav>
       {errorPush && <p className="ap-error">{errorPush}</p>}
 
-      {avisos.length > 0 && (
-        <div className="ap-avisos">
-          {avisos.map((a) => (
-            <div
-              key={a.clave}
-              className="ap-aviso"
-              onClick={() => {
-                if (a.url) navigate(a.url.replace(/^#/, ""));
-                setAvisos((x) => x.filter((y) => y.clave !== a.clave));
-              }}
-            >
-              <strong>{a.titulo}</strong>
-              <span>{a.cuerpo}</span>
-              <button
-                type="button"
-                aria-label="Cerrar"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setAvisos((x) => x.filter((y) => y.clave !== a.clave));
-                }}
-              >
-                <X size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
     </>
   );
 }

@@ -3490,3 +3490,7 @@ label.nom-check input { width: 16px; height: 16px; min-height: 0; flex: 0 0 auto
 .fc-tab.on, .fc-tab.on:hover, .fc-tab.on:focus { color: #2563eb !important; border-bottom-color: #2563eb !important; }
 .fc-chip, .fc-chip:hover, .fc-chip:focus { color: #334155 !important; background: #fff !important; box-shadow: none !important; }
 .fc-chip.on, .fc-chip.on:hover, .fc-chip.on:focus { color: #fff !important; background: #2563eb !important; }
+.ap-correo-avisos { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+.ap-correo-avisos label { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 240px; text-transform: none; letter-spacing: normal; }
+.ap-correo-avisos input { margin: 0; }
+.ap-correo-avisos button { margin: 0; }

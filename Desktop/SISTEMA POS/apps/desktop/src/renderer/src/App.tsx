@@ -48,6 +48,7 @@ import Suscripcion from "./screens/Suscripcion";
 import SuperAdminAnalytics from "./screens/SuperAdminAnalytics";
 import AdminAlertas from "./screens/admin/AdminAlertas";
 import { AdminNav } from "./screens/admin/AdminNav";
+import { AvisosDueno } from "./components/AvisosDueno";
 import AdminSoporte from "./screens/admin/AdminSoporte";
 import AdminMetricas from "./screens/admin/AdminMetricas";
 import AdminRiesgo from "./screens/admin/AdminRiesgo";
@@ -63,7 +64,7 @@ import PoliticaReembolsos from "./screens/legal/PoliticaReembolsos";
 import { CookieBanner } from "./components/CookieBanner";
 
 export default function App() {
-  const { token, sucursalActivaId, hidratado, setApiBaseUrl, setSesion, setSucursalActiva, setHidratado } =
+  const { token, sucursalActivaId, hidratado, setApiBaseUrl, setSesion, setSucursalActiva, setHidratado, usuario } =
     useSesionStore();
   const { tema, setTema } = useTemaStore();
   const location = useLocation();
@@ -216,6 +217,8 @@ export default function App() {
   // Super Admin Dashboard - Acceso directo sin sucursal
   if (location.pathname.startsWith("/centrala-admin")) {
     return (
+      <>
+      {usuario?.esSuperAdmin && <AvisosDueno />}
       <Routes>
         <Route
           path="/centrala-admin"
@@ -302,6 +305,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to="/centrala-admin" replace />} />
       </Routes>
+      </>
     );
   }
 
@@ -323,6 +327,9 @@ export default function App() {
 
   return (
     <>
+      {/* Avisos al dueño de la plataforma (soporte, errores) en cualquier pantalla */}
+      {usuario?.esSuperAdmin && <AvisosDueno />}
+
       {/* Bloqueo de licencia vencida - Capa superior */}
       <LicenseBlockOverlay />
 

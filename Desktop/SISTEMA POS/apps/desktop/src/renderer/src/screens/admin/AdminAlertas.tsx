@@ -34,7 +34,9 @@ export default function AdminAlertas() {
   const [alertas, setAlertas] = useState<Alerta[] | null>(null);
   const [filtro, setFiltro] = useState<string>("TODAS");
   const [error, setError] = useState<string | null>(null);
-  const [ajustes, setAjustes] = useState<{ recordatoriosAuto: boolean } | null>(null);
+  const [ajustes, setAjustes] = useState<{ recordatoriosAuto: boolean; correoAvisos: string } | null>(null);
+  const [correo, setCorreo] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     setError(null);
@@ -42,6 +44,7 @@ export default function AdminAlertas() {
       const [{ data }, a] = await Promise.all([api.get("/admin/alertas"), api.get("/admin/ajustes")]);
       setAlertas(data.alertas);
       setAjustes(a.data);
+      setCorreo((c) => c || a.data.correoAvisos);
     } catch (err) {
       setError(mensajeError(err, "No se pudieron cargar las alertas"));
     }
@@ -98,6 +101,42 @@ export default function AdminAlertas() {
               <small>Correo y notificación al cliente 7 y 3 días antes de vencer, el día del vencimiento y 2 días después.</small>
             </span>
           </label>
+          <div className="ap-correo-avisos">
+            <label>
+              <strong>Correo para los avisos de soporte y errores</strong>
+              <input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="tucorreo@ejemplo.com" />
+            </label>
+            <button
+              type="button"
+              disabled={!correo.trim() || correo.trim().toLowerCase() === ajustes.correoAvisos}
+              onClick={async () => {
+                try {
+                  const { data } = await api.put("/admin/ajustes", { correoAvisos: correo });
+                  setAjustes(data);
+                  setAviso(`Listo: los avisos llegarán a ${data.correoAvisos}`);
+                } catch (err) {
+                  setError(mensajeError(err, "No se pudo guardar el correo"));
+                }
+              }}
+            >
+              Guardar correo
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={async () => {
+                try {
+                  const { data } = await api.post("/admin/avisos/prueba");
+                  setAviso(`Aviso de prueba enviado. Revisa: el recuadro con sonido aquí, la notificación del celular (si la activaste) y el correo ${data.correo}.`);
+                } catch (err) {
+                  setError(mensajeError(err, "No se pudo enviar la prueba"));
+                }
+              }}
+            >
+              🔔 Enviar aviso de prueba
+            </button>
+          </div>
+          {aviso && <p className="fc-aviso" style={{ margin: "10px 0 0" }}>{aviso}</p>}
         </div>
       )}
 

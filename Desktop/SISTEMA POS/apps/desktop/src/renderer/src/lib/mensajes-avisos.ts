@@ -38,27 +38,62 @@ export const avisosMensajes = {
   },
 };
 
-/** Sonido corto de "mensaje nuevo" (dos notas), sin archivos de audio. */
-export function sonarMensaje() {
+// El navegador solo deja sonar audio después de que la persona toca la página. Se usa UN solo
+// "reproductor" que se desbloquea con el primer clic o tecla; antes se creaba uno nuevo en cada
+// aviso y el navegador lo dejaba en silencio.
+let ctxAudio: AudioContext | null = null;
+
+function reproductor(): AudioContext | null {
   try {
-    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
-    const ctx = new Ctx();
-    const nota = (inicio: number, f: number) => {
+    if (!ctxAudio) {
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!Ctx) return null;
+      ctxAudio = new Ctx();
+    }
+    if (ctxAudio.state === "suspended") void ctxAudio.resume();
+    return ctxAudio;
+  } catch {
+    return null;
+  }
+}
+
+if (typeof window !== "undefined") {
+  const desbloquear = () => {
+    reproductor();
+    window.removeEventListener("pointerdown", desbloquear);
+    window.removeEventListener("keydown", desbloquear);
+  };
+  window.addEventListener("pointerdown", desbloquear);
+  window.addEventListener("keydown", desbloquear);
+}
+
+function tocar(notas: [number, number][], volumen: number) {
+  const ctx = reproductor();
+  if (!ctx) return;
+  try {
+    for (const [inicio, f] of notas) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = "sine";
       o.frequency.value = f;
       g.gain.setValueAtTime(0.0001, ctx.currentTime + inicio);
-      g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + inicio + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + inicio + 0.25);
+      g.gain.exponentialRampToValueAtTime(volumen, ctx.currentTime + inicio + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + inicio + 0.28);
       o.connect(g).connect(ctx.destination);
       o.start(ctx.currentTime + inicio);
-      o.stop(ctx.currentTime + inicio + 0.3);
-    };
-    nota(0, 880);
-    nota(0.13, 1320);
-    setTimeout(() => void ctx.close(), 800);
+      o.stop(ctx.currentTime + inicio + 0.32);
+    }
   } catch {
     /* el navegador no deja reproducir sonido todavía */
   }
+}
+
+/** Sonido corto de "mensaje nuevo" (dos notas), sin archivos de audio. */
+export function sonarMensaje() {
+  tocar([[0, 880], [0.13, 1320]], 0.18);
+}
+
+/** Sonido más notorio para los avisos al dueño (soporte, errores): tres notas, dos veces. */
+export function sonarAvisoDueno() {
+  tocar([[0, 784], [0.14, 1046], [0.28, 1318], [0.7, 784], [0.84, 1046], [0.98, 1318]], 0.3);
 }

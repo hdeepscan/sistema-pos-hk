@@ -3,7 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import { verificarSuperAdmin } from "./admin.js";
 import { CORREO_DUENO } from "../lib/super-admin.js";
 import { diasRestantes, estadoSuscripcion, NOMBRE_PLAN } from "../lib/suscripcion.js";
-import { guardarAjuste, leerAjuste } from "../lib/plataforma.js";
+import { avisarDueno, guardarAjuste, leerAjuste } from "../lib/plataforma.js";
 import { revisarRecordatorios } from "../lib/recordatorios.js";
 import { negocioCentrala } from "../lib/facturacion-centrala.js";
 
@@ -532,12 +532,36 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
   });
 
   // ---------- Ajustes ----------
-  app.get("/ajustes", guardias, async () => ({ recordatoriosAuto: (await leerAjuste("recordatorios_auto")) !== "off" }));
+  const leerAjustes = async () => ({
+    recordatoriosAuto: (await leerAjuste("recordatorios_auto")) !== "off",
+    correoAvisos: (await leerAjuste("correo_avisos")) || CORREO_DUENO,
+  });
 
-  app.put("/ajustes", guardias, async (request) => {
-    const b = (request.body ?? {}) as { recordatoriosAuto?: boolean };
+  app.get("/ajustes", guardias, leerAjustes);
+
+  app.put("/ajustes", guardias, async (request, reply) => {
+    const b = (request.body ?? {}) as { recordatoriosAuto?: boolean; correoAvisos?: string };
     if (b.recordatoriosAuto !== undefined) await guardarAjuste("recordatorios_auto", b.recordatoriosAuto ? "on" : "off");
-    return { recordatoriosAuto: (await leerAjuste("recordatorios_auto")) !== "off" };
+    if (b.correoAvisos !== undefined) {
+      const correo = String(b.correoAvisos).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo) || correo.length > 200) return reply.code(400).send({ error: "Ese correo no es válido" });
+      await guardarAjuste("correo_avisos", correo);
+      await auditar(request, "CAMBIAR_CORREO_AVISOS", "plataforma", { correo });
+    }
+    return leerAjustes();
+  });
+
+  // Aviso de prueba: para comprobar correo, notificación push, aviso en pantalla y sonido.
+  app.post("/avisos/prueba", guardias, async () => {
+    await avisarDueno({
+      tipo: "PRUEBA",
+      titulo: "🔔 Aviso de prueba de CENTRALA",
+      cuerpo: "Si ves esto (y escuchaste el sonido), los avisos de soporte te están llegando bien.",
+      url: "#/centrala-admin/soporte",
+      etiqueta: "prueba",
+      correo: true,
+    });
+    return { ok: true, correo: (await leerAjuste("correo_avisos")) || CORREO_DUENO };
   });
 
   app.post("/recordatorios/revisar", guardias, async () => ({ enviados: await revisarRecordatorios() }));
