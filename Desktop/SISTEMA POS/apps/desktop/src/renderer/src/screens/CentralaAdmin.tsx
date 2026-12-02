@@ -1,12 +1,11 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSesionStore } from "../lib/store";
 import { electronAPI } from "../lib/electron-api";
 import { Pagination } from "../components/Pagination";
 import FichaCliente, { NOMBRE_ESTADO, fecha, pesos, textoDias } from "../components/admin/FichaCliente";
 import { exportarExcel } from "../lib/export";
-import { AdminNav } from "./admin/AdminNav";
 import { estilosPanel as styles } from "./admin/estilosPanel";
 
 interface Cliente {
@@ -106,8 +105,11 @@ export default function CentralaAdmin() {
   const [openActionsMenu, setOpenActionsMenu] = useState<string | null>(null);
 
   // Load clientes
+  const location = useLocation();
   useEffect(() => {
     cargarClientes();
+    // Desde Inicio → "Crear cliente"
+    if ((location.state as { crear?: boolean } | null)?.crear) setShowCreateModal(true);
   }, []);
 
   async function cargarClientes() {
@@ -486,23 +488,23 @@ export default function CentralaAdmin() {
     <>
       <style>{styles}</style>
       <div className="admin-container">
-        {/* Header */}
-        <div className="admin-header">
+        {/* Cabecera */}
+        <div className="ap-cabecera" style={{ maxWidth: 1400, margin: "0 auto 16px" }}>
           <div>
-            <h1>👤 Centrala Admin</h1>
+            <h2>Clientes</h2>
+            <p>Todos los negocios que usan CENTRALA. Toca una fila para ver su ficha, su suscripción y sus notas.</p>
           </div>
-          <div className="header-actions">
+          <div className="ap-acciones">
             <button
-              className="btn-primary"
               onClick={() => {
                 setShowCreateModal(true);
                 cargarAuditoria();
               }}
             >
-              ➕ Crear Cliente
+              ➕ Crear cliente
             </button>
             <button
-              className="btn-secondary"
+              className="secondary"
               onClick={() => {
                 setShowAuditDrawer(true);
                 cargarAuditoria();
@@ -510,71 +512,11 @@ export default function CentralaAdmin() {
             >
               📋 Auditoría
             </button>
-            <button className="logout-btn" onClick={handleLogout}>
-              Cerrar Sesión
-            </button>
           </div>
-        </div>
-
-        <div style={{ maxWidth: 1400, margin: "0 auto" }}>
-          <AdminNav />
-        </div>
-
-        {/* Indicadores reales */}
-        <div className="kpi-section">
-          <div className="kpi-section-title">Suscripciones</div>
-          <div className="kpi-grid adm-kpis">
-            <button type="button" className="kpi-card kpi-click" onClick={() => elegirFiltro("activa")}>
-              <div className="kpi-label">Pagando</div>
-              <div className="kpi-value">{resumen?.pagando ?? "—"}</div>
-              <div className="kpi-subtitle">de {resumen?.totalClientes ?? clientes.length} clientes</div>
-            </button>
-            <button type="button" className="kpi-card kpi-click" onClick={() => elegirFiltro("prueba")}>
-              <div className="kpi-label">En prueba</div>
-              <div className="kpi-value">{resumen?.prueba ?? "—"}</div>
-              <div className="kpi-subtitle">{resumen ? `${resumen.nuevosMes} nuevo(s) este mes` : ""}</div>
-            </button>
-            <button type="button" className="kpi-card kpi-click kpi-alerta" onClick={() => elegirFiltro("por_vencer")}>
-              <div className="kpi-label">Por vencer (7 días)</div>
-              <div className="kpi-value">{resumen?.por_vencer ?? "—"}</div>
-              <div className="kpi-subtitle">Hay que recordarles</div>
-            </button>
-            <button type="button" className="kpi-card kpi-click kpi-peligro" onClick={() => elegirFiltro("vencida")}>
-              <div className="kpi-label">Vencidos</div>
-              <div className="kpi-value">{resumen?.vencida ?? "—"}</div>
-              <div className="kpi-subtitle">En modo solo consulta</div>
-            </button>
-            <div className="kpi-card">
-              <div className="kpi-label">Ingresos del mes</div>
-              <div className="kpi-value">{resumen ? pesos(resumen.ingresosMes) : "—"}</div>
-              <div className="kpi-subtitle">
-                {resumen ? `${resumen.pagosMes} pago(s) · mes pasado ${pesos(resumen.ingresosMesAnterior)}` : ""}
-              </div>
-              {variacionIngresos !== null && (
-                <div className={`kpi-trend ${variacionIngresos >= 0 ? "trend-positive" : "trend-negative"}`}>
-                  {variacionIngresos >= 0 ? "↑" : "↓"} {Math.abs(variacionIngresos)}% vs mes pasado
-                </div>
-              )}
-            </div>
-            <div className="kpi-card">
-              <div className="kpi-label">Ventas de tus clientes (mes)</div>
-              <div className="kpi-value">{resumen ? resumen.ventasPlataformaMes.cantidad.toLocaleString("es-CO") : "—"}</div>
-              <div className="kpi-subtitle">{resumen ? pesos(resumen.ventasPlataformaMes.total) : ""}</div>
-            </div>
-          </div>
-          {resumen?.emisorFacturas && (
-            <div className={`adm-emisor ${resumen.emisorFacturas.conectado ? "ok" : ""}`}>
-              {resumen.emisorFacturas.conectado ? "✅" : "⚠️"} Tus cobros se facturan desde <strong>{resumen.emisorFacturas.nombre}</strong>
-              {resumen.emisorFacturas.conectado
-                ? " · cada pago genera su factura electrónica."
-                : " · aún no tiene su cuenta de TFactura conectada. Conéctala en Facturación electrónica para que cada pago se facture solo."}
-            </div>
-          )}
         </div>
 
         {/* Clientes Section */}
         <div className="admin-section">
-          <h2 className="section-title">📊 Gestión de Clientes</h2>
 
           {error && <div className="error">{error}</div>}
 

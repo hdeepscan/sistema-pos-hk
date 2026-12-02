@@ -47,7 +47,8 @@ import CheckoutPage from "./screens/CheckoutPage";
 import Suscripcion from "./screens/Suscripcion";
 import SuperAdminAnalytics from "./screens/SuperAdminAnalytics";
 import AdminAlertas from "./screens/admin/AdminAlertas";
-import { AdminNav } from "./screens/admin/AdminNav";
+import { AdminLayout } from "./screens/admin/AdminNav";
+import AdminInicio from "./screens/admin/AdminInicio";
 import { AvisosDueno } from "./components/AvisosDueno";
 import AdminSoporte from "./screens/admin/AdminSoporte";
 import AdminMetricas from "./screens/admin/AdminMetricas";
@@ -218,93 +219,37 @@ export default function App() {
   if (location.pathname.startsWith("/centrala-admin")) {
     return (
       <>
-      {usuario?.esSuperAdmin && <AvisosDueno />}
-      <Routes>
-        <Route
-          path="/centrala-admin"
-          element={
-            <ProtectedAdminRoute>
-              <CentralaAdmin />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/facturacion"
-          element={
-            <ProtectedAdminRoute>
-              <div className="ap">
-                <AdminNav />
-                <AdminFacturacion />
-              </div>
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/reportes"
-          element={
-            <ProtectedAdminRoute>
-              <ProveedoresAnalytics />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/alertas"
-          element={
-            <ProtectedAdminRoute>
-              <AdminAlertas />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/soporte"
-          element={
-            <ProtectedAdminRoute>
-              <AdminSoporte />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/metricas"
-          element={
-            <ProtectedAdminRoute>
-              <AdminMetricas />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/riesgo"
-          element={
-            <ProtectedAdminRoute>
-              <AdminRiesgo />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/planes"
-          element={
-            <ProtectedAdminRoute>
-              <AdminPlanes />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/anuncios"
-          element={
-            <ProtectedAdminRoute>
-              <AdminAnuncios />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/centrala-admin/contador"
-          element={
-            <ProtectedAdminRoute>
-              <AdminContador />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route path="*" element={<Navigate to="/centrala-admin" replace />} />
-      </Routes>
+        {usuario?.esSuperAdmin && <AvisosDueno />}
+        <Routes>
+          <Route
+            path="/centrala-admin"
+            element={
+              <ProtectedAdminRoute>
+                <AdminLayout />
+              </ProtectedAdminRoute>
+            }
+          >
+            <Route index element={<AdminInicio />} />
+            <Route path="clientes" element={<CentralaAdmin />} />
+            <Route path="riesgo" element={<AdminRiesgo />} />
+            <Route path="soporte" element={<AdminSoporte />} />
+            <Route path="anuncios" element={<AdminAnuncios />} />
+            <Route path="planes" element={<AdminPlanes />} />
+            <Route path="contador" element={<AdminContador />} />
+            <Route
+              path="facturacion"
+              element={
+                <div className="ap">
+                  <AdminFacturacion />
+                </div>
+              }
+            />
+            <Route path="metricas" element={<AdminMetricas />} />
+            <Route path="alertas" element={<AdminAlertas />} />
+            <Route path="reportes" element={<ProveedoresAnalytics />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/centrala-admin" replace />} />
+        </Routes>
       </>
     );
   }

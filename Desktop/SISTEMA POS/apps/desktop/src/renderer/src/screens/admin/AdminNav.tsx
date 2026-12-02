@@ -1,64 +1,133 @@
 import { useCallback, useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
-import { Bell, BellRing } from "lucide-react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import {
+  AlertTriangle,
+  BarChart3,
+  Bell,
+  BellRing,
+  FileSpreadsheet,
+  Home,
+  LifeBuoy,
+  LogOut,
+  Megaphone,
+  Menu,
+  Receipt,
+  Store,
+  Tag,
+  TrendingDown,
+  Users,
+  X,
+} from "lucide-react";
 import { api } from "../../lib/api";
 import { useEventoSocket } from "../../lib/socket";
 import { activarPush, pushActivo, pushDisponible } from "../../lib/push";
+import { useSesionStore } from "../../lib/store";
+import { electronAPI } from "../../lib/electron-api";
 import { estilosPanel } from "./estilosPanel";
+import logo from "../../assets/CENTRALA.pdf.png";
 
-// Navegación del panel de CENTRALA + avisos emergentes para el dueño (soporte, errores) y el
-// botón para activar las notificaciones push en este navegador.
+// Armazón del panel de CENTRALA: menú lateral por secciones (en celular, un botón ☰), contadores
+// de soporte y alertas, notificaciones push, ir al negocio propio y cerrar sesión.
 
-const ENLACES: [string, string][] = [
-  ["/centrala-admin", "Clientes"],
-  ["/centrala-admin/alertas", "Alertas"],
-  ["/centrala-admin/soporte", "Soporte"],
-  ["/centrala-admin/metricas", "Métricas"],
-  ["/centrala-admin/riesgo", "En riesgo"],
-  ["/centrala-admin/planes", "Planes y cupones"],
-  ["/centrala-admin/anuncios", "Anuncios"],
-  ["/centrala-admin/contador", "Reporte contador"],
-  ["/centrala-admin/facturacion", "Facturación electrónica"],
+type Enlace = { ruta: string; nombre: string; icono: React.ReactNode; contador?: "soporte" | "alertas" };
+const SECCIONES: { titulo: string | null; enlaces: Enlace[] }[] = [
+  { titulo: null, enlaces: [{ ruta: "/centrala-admin", nombre: "Inicio", icono: <Home size={18} /> }] },
+  {
+    titulo: "Clientes",
+    enlaces: [
+      { ruta: "/centrala-admin/clientes", nombre: "Clientes", icono: <Users size={18} /> },
+      { ruta: "/centrala-admin/riesgo", nombre: "En riesgo", icono: <TrendingDown size={18} /> },
+    ],
+  },
+  {
+    titulo: "Comunicación",
+    enlaces: [
+      { ruta: "/centrala-admin/soporte", nombre: "Soporte", icono: <LifeBuoy size={18} />, contador: "soporte" },
+      { ruta: "/centrala-admin/anuncios", nombre: "Anuncios", icono: <Megaphone size={18} /> },
+    ],
+  },
+  {
+    titulo: "Ingresos",
+    enlaces: [
+      { ruta: "/centrala-admin/planes", nombre: "Planes y cupones", icono: <Tag size={18} /> },
+      { ruta: "/centrala-admin/contador", nombre: "Reporte contador", icono: <FileSpreadsheet size={18} /> },
+      { ruta: "/centrala-admin/facturacion", nombre: "Facturación electrónica", icono: <Receipt size={18} /> },
+    ],
+  },
+  {
+    titulo: "Análisis",
+    enlaces: [
+      { ruta: "/centrala-admin/metricas", nombre: "Métricas", icono: <BarChart3 size={18} /> },
+      { ruta: "/centrala-admin/alertas", nombre: "Alertas", icono: <AlertTriangle size={18} />, contador: "alertas" },
+    ],
+  },
 ];
 
-
-export function AdminNav() {
-  const [sinLeer, setSinLeer] = useState(0);
-  const [alertas, setAlertas] = useState(0);
+export function AdminLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { usuario, logout } = useSesionStore();
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const [contadores, setContadores] = useState({ soporte: 0, alertas: 0 });
   const [push, setPush] = useState<"activo" | "inactivo" | "no-disponible">("no-disponible");
   const [errorPush, setErrorPush] = useState<string | null>(null);
 
   const contar = useCallback(() => {
-    api.get("/admin/soporte").then(({ data }) => setSinLeer(data.reduce((a: number, c: any) => a + (c.noLeidos ?? 0), 0))).catch(() => {});
-    api.get("/admin/alertas").then(({ data }) => setAlertas(data.alertas.filter((a: any) => a.nivel !== "baja").length)).catch(() => {});
+    api.get("/admin/soporte").then(({ data }) => setContadores((c) => ({ ...c, soporte: data.reduce((a: number, x: any) => a + (x.noLeidos ?? 0), 0) }))).catch(() => {});
+    api.get("/admin/alertas").then(({ data }) => setContadores((c) => ({ ...c, alertas: data.alertas.filter((a: any) => a.nivel !== "baja").length }))).catch(() => {});
   }, []);
 
   useEffect(() => {
-    contar();
     if (pushDisponible()) pushActivo().then((a) => setPush(a ? "activo" : "inactivo"));
     const t = setInterval(contar, 60_000);
     return () => clearInterval(t);
   }, [contar]);
 
-  // El aviso emergente y el sonido los muestra AvisosDueno (en toda la app); aquí solo se
-  // actualizan los contadores.
+  // Al cambiar de página se cierra el menú del celular y se refrescan los contadores.
+  useEffect(() => {
+    setMenuAbierto(false);
+    contar();
+  }, [location.pathname, contar]);
+
   useEventoSocket("plataforma:aviso", useCallback(() => contar(), [contar]));
 
-  return (
+  async function cerrarSesion() {
+    await electronAPI.setConfig({ token: null, empresaId: null });
+    logout();
+    navigate("/login");
+  }
+
+  const menu = (
     <>
-      <nav className="ap-nav">
-        {ENLACES.map(([ruta, nombre]) => (
-          <NavLink key={ruta} to={ruta} end={ruta === "/centrala-admin"} className={({ isActive }) => `ap-nav-enlace ${isActive ? "on" : ""}`}>
-            {nombre}
-            {ruta.endsWith("/soporte") && sinLeer > 0 && <span className="ap-insignia">{sinLeer}</span>}
-            {ruta.endsWith("/alertas") && alertas > 0 && <span className="ap-insignia">{alertas}</span>}
-          </NavLink>
+      <div className="adm-marca">
+        <img src={logo} alt="" />
+        <div>
+          <strong>CENTRALA</strong>
+          <span>Panel del dueño</span>
+        </div>
+      </div>
+      <nav className="adm-menu">
+        {SECCIONES.map((s, i) => (
+          <div key={i} className="adm-seccion">
+            {s.titulo && <div className="adm-seccion-titulo">{s.titulo}</div>}
+            {s.enlaces.map((e) => {
+              const n = e.contador ? contadores[e.contador] : 0;
+              return (
+                <NavLink key={e.ruta} to={e.ruta} end={e.ruta === "/centrala-admin"} className={({ isActive }) => `adm-enlace ${isActive ? "on" : ""}`}>
+                  {e.icono}
+                  <span>{e.nombre}</span>
+                  {n > 0 && <span className="ap-insignia">{n}</span>}
+                </NavLink>
+              );
+            })}
+          </div>
         ))}
+      </nav>
+      <div className="adm-pie">
         {push !== "no-disponible" && (
           <button
             type="button"
-            className={`ap-push ${push === "activo" ? "on" : ""}`}
-            title={push === "activo" ? "Notificaciones activas en este navegador" : "Activar notificaciones en este navegador"}
+            className={`adm-pie-boton ${push === "activo" ? "ok" : ""}`}
             onClick={async () => {
               if (push === "activo") return;
               const e = await activarPush();
@@ -70,19 +139,53 @@ export function AdminNav() {
             {push === "activo" ? "Notificaciones activas" : "Activar notificaciones"}
           </button>
         )}
-      </nav>
-      {errorPush && <p className="ap-error">{errorPush}</p>}
-
+        {errorPush && <p className="adm-pie-error">{errorPush}</p>}
+        <button type="button" className="adm-pie-boton" onClick={() => navigate("/pos")}>
+          <Store size={16} /> Ir a mi negocio
+        </button>
+        <button type="button" className="adm-pie-boton" onClick={cerrarSesion}>
+          <LogOut size={16} /> Cerrar sesión
+        </button>
+        {usuario && <div className="adm-usuario">{usuario.nombre}</div>}
+      </div>
     </>
+  );
+
+  return (
+    <div className="adm-shell">
+      <style>{estilosPanel}</style>
+      <aside className="adm-lateral">{menu}</aside>
+
+      {/* Celular: barra superior con botón de menú */}
+      <header className="adm-barra-movil">
+        <button type="button" onClick={() => setMenuAbierto(true)} aria-label="Abrir menú">
+          <Menu size={22} />
+          {contadores.soporte + contadores.alertas > 0 && <span className="ap-insignia">{contadores.soporte + contadores.alertas}</span>}
+        </button>
+        <strong>CENTRALA · Panel</strong>
+      </header>
+      {menuAbierto && (
+        <div className="adm-movil-fondo" onClick={() => setMenuAbierto(false)}>
+          <aside className="adm-lateral adm-lateral-movil" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="adm-cerrar-menu" onClick={() => setMenuAbierto(false)} aria-label="Cerrar menú">
+              <X size={20} />
+            </button>
+            {menu}
+          </aside>
+        </div>
+      )}
+
+      <main className="adm-contenido">
+        <Outlet />
+      </main>
+    </div>
   );
 }
 
-/** Contenedor común de las páginas del panel. */
+/** Contenedor común de las páginas del panel (título, descripción y acciones). */
 export function AdminPagina({ titulo, descripcion, acciones, children }: { titulo: string; descripcion?: string; acciones?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="ap">
-      <style>{estilosPanel}</style>
-      <AdminNav />
       <div className="ap-cabecera">
         <div>
           <h2>{titulo}</h2>
