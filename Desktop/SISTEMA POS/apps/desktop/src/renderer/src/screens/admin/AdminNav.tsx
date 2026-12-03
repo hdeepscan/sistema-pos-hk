@@ -175,7 +175,7 @@ export function AdminLayout() {
         </div>
       )}
 
-      <main className="adm-contenido">
+      <main className="adm-contenido" data-clarity-mask="true">
         <Outlet />
       </main>
     </div>

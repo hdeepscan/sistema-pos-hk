@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cargarClarity } from "../lib/clarity";
 import { X } from "lucide-react";
 
 const styles = `
@@ -161,6 +162,7 @@ export function CookieBanner() {
     localStorage.setItem("cookie-consent", "accepted");
     localStorage.setItem("cookie-consent-date", new Date().toISOString());
     setMostrar(false);
+    cargarClarity();
   }
 
   function rechazarCookies() {

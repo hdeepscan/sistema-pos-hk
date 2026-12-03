@@ -552,7 +552,7 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
         </button>
       </aside>
 
-      <main className="main-content">
+      <main className="main-content" data-clarity-mask="true">
         <AnunciosBanner />
         {isMobile && <InstalarAppBanner />}
         {update && (update.estado === "disponible" || update.estado === "descargando" || update.estado === "listo-para-instalar") && (
