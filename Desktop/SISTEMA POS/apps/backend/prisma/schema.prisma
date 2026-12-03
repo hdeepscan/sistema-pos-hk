@@ -1697,8 +1697,30 @@ model Anuncio {
   activo     Boolean   @default(true)
   creadoEn   DateTime  @default(now())
 
+  // Formato y contenido multimedia
+  formato     String  @default("AVISO") // AVISO (franja) | BANNER (imagen/video grande) | POPUP (ventana emergente)
+  mediaTipo   String? // IMAGEN | VIDEO | YOUTUBE | VIMEO
+  mediaId     String? // archivo subido (AnuncioMedia)
+  mediaEnlace String? // enlace de YouTube o Vimeo
+  botonTexto  String?
+  botonUrl    String?
+  frecuencia  String  @default("UNA_VEZ") // UNA_VEZ | DIARIA | SIEMPRE (cada vez que entra)
+  vistas      Int     @default(0)
+  clics       Int     @default(0)
+
   @@index([activo, desde])
   @@map("anuncios")
+}
+
+// Imágenes, GIFs y videos de los anuncios (se sirven en /anuncios/media/:id).
+model AnuncioMedia {
+  id       String   @id @default(uuid())
+  mime     String
+  tamano   Int
+  datos    Bytes
+  creadoEn DateTime @default(now())
+
+  @@map("anuncios_media")
 }
 
 // Notas y seguimientos del dueño sobre cada cliente (CRM sencillo).

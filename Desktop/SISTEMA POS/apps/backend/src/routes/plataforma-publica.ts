@@ -36,7 +36,63 @@ export async function plataformaPublicaRoutes(app: FastifyInstance) {
             return true;
         }
       })
-      .map((a) => ({ id: a.id, titulo: a.titulo, mensaje: a.mensaje, tipo: a.tipo, desde: a.desde, hasta: a.hasta }));
+      .map((a) => ({
+        id: a.id,
+        titulo: a.titulo,
+        mensaje: a.mensaje,
+        tipo: a.tipo,
+        formato: a.formato,
+        mediaTipo: a.mediaTipo,
+        mediaUrl: a.mediaId ? `/anuncios/media/${a.mediaId}` : null,
+        mediaEnlace: a.mediaEnlace,
+        botonTexto: a.botonTexto,
+        botonUrl: a.botonUrl,
+        frecuencia: a.frecuencia,
+        desde: a.desde,
+        hasta: a.hasta,
+      }));
+  });
+
+  // Imágenes y videos de los anuncios. Sin sesión (una etiqueta <img>/<video> no manda el token);
+  // el id es aleatorio. Soporta "Range" para poder adelantar los videos (Safari lo exige).
+  app.get("/anuncios/media/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return reply.code(404).send({ error: "No encontrado" });
+    const m = await prisma.anuncioMedia.findUnique({ where: { id } });
+    if (!m) return reply.code(404).send({ error: "No encontrado" });
+    const datos = Buffer.from(m.datos);
+    reply
+      .header("Content-Type", m.mime)
+      .header("Cache-Control", "public, max-age=31536000, immutable")
+      .header("X-Content-Type-Options", "nosniff")
+      .header("Accept-Ranges", "bytes");
+    const rango = /^bytes=(\d*)-(\d*)$/.exec(String(request.headers.range ?? ""));
+    if (rango && (rango[1] || rango[2])) {
+      let inicio = rango[1] ? Number(rango[1]) : datos.length - Number(rango[2]);
+      let fin = rango[1] && rango[2] ? Number(rango[2]) : datos.length - 1;
+      inicio = Math.max(0, inicio);
+      fin = Math.min(fin, datos.length - 1);
+      if (inicio > fin) return reply.code(416).header("Content-Range", `bytes */${datos.length}`).send();
+      return reply
+        .code(206)
+        .header("Content-Range", `bytes ${inicio}-${fin}/${datos.length}`)
+        .header("Content-Length", fin - inicio + 1)
+        .send(datos.subarray(inicio, fin + 1));
+    }
+    return reply.header("Content-Length", datos.length).send(datos);
+  });
+
+  // Contar vistas y clics (el navegador avisa una vez por persona/sesión).
+  app.post("/anuncios/:id/evento", { preHandler: [app.authenticate] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const tipo = (request.body as { tipo?: string } | null)?.tipo;
+    if (tipo !== "VISTA" && tipo !== "CLIC") return reply.code(400).send({ error: "Evento no válido" });
+    const clave = `anuncio:${request.user.usuarioId}:${id}:${tipo}`;
+    // Máximo 3 por persona cada 6 horas (evita inflar las cifras).
+    if (bloqueadoPor(clave, 3)) return { ok: true };
+    sumarIntento(clave, 6 * 3600_000);
+    await prisma.anuncio.updateMany({ where: { id }, data: tipo === "VISTA" ? { vistas: { increment: 1 } } : { clics: { increment: 1 } } });
+    return { ok: true };
   });
 
   // Validar un cupón antes de pagar (público: también se usa al registrarse).

@@ -3570,3 +3570,61 @@ button.ini-fila:hover { background: #f1f5f9 !important; }
 }
 .ini-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 700px) { .ini-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ini-kpi strong { font-size: 22px; } }
+
+/* ===== Anuncios multimedia (banners, ventanas emergentes, promos y sorteos) ===== */
+.anuncio-promo { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.anuncio-sorteo { background: #fdf2f8; border-color: #fbcfe8; color: #831843; }
+.anu-miniatura { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.anu-enlace { color: #1f5bff; font-weight: 600; text-decoration: underline; word-break: break-word; }
+.anu-enlace:hover { color: #0e2257; }
+a.anu-boton, span.anu-boton {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 10px 20px; border-radius: 999px;
+  background: linear-gradient(120deg,#1F5BFF 0%,#2F8CFF 45%,#2FE3FF 100%); color: #fff !important; font-weight: 700; font-size: 14px;
+  text-decoration: none !important; box-shadow: 0 12px 30px -14px rgba(31,91,255,.7); transition: transform .15s ease, box-shadow .15s ease; white-space: nowrap;
+}
+a.anu-boton:hover { transform: translateY(-1px); box-shadow: 0 16px 34px -14px rgba(31,91,255,.8); }
+.anu-carrusel { position: relative; margin-bottom: 16px; }
+.anu-banner { position: relative; border-radius: 20px; overflow: hidden; background: #081433; box-shadow: 0 12px 30px -14px rgba(8,20,51,.35); }
+.anu-banner-enlace { display: block; position: relative; color: inherit; text-decoration: none; }
+.anu-banner .anu-medio { display: block; width: 100%; max-height: 260px; object-fit: cover; }
+.anu-banner.externo .anu-video-externo { max-width: 760px; margin: 0 auto; }
+.anu-banner-texto { position: absolute; inset: 0 auto 0 0; width: min(560px, 75%); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding: 22px 28px; color: #fff; background: linear-gradient(90deg, rgba(8,20,51,.88) 0%, rgba(8,20,51,.55) 65%, transparent 100%); }
+.anu-banner:not(.con-texto) .anu-banner-texto { background: none; justify-content: flex-end; }
+.anu-banner.externo .anu-banner-texto { position: static; width: auto; background: #0e2257; }
+.anu-banner-texto strong { font-size: 22px; line-height: 1.2; font-weight: 800; }
+.anu-banner-texto > span:not(.anu-boton) { font-size: 14.5px; opacity: .92; white-space: pre-wrap; }
+button.anu-cerrar-flotante {
+  position: absolute !important; top: 10px; right: 10px; z-index: 3; width: 32px !important; height: 32px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important;
+  border-radius: 50% !important; border: none !important; background: rgba(8,20,51,.7) !important; color: #fff !important; display: grid !important; place-items: center; cursor: pointer; box-shadow: none !important;
+  backdrop-filter: blur(6px);
+}
+button.anu-cerrar-flotante:hover { background: rgba(8,20,51,.9) !important; }
+.anu-puntos { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.anu-puntos button { width: 8px !important; height: 8px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; border-radius: 999px !important; border: none !important; background: #c9d6ef !important; box-shadow: none !important; cursor: pointer; transition: width .2s ease; }
+.anu-puntos button.on { width: 24px !important; background: #1f5bff !important; }
+.anu-fondo { position: fixed; inset: 0; z-index: 9000; background: rgba(8,20,51,.62); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: anuAparece .25s ease; }
+.anu-popup { position: relative; width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 24px; box-shadow: 0 34px 70px -24px rgba(8,20,51,.55); animation: anuSube .3s ease; color: #0f172a; }
+.anu-popup-medio { background: #081433; }
+.anu-popup-medio .anu-medio { display: block; width: 100%; max-height: 360px; object-fit: contain; }
+.anu-popup-cuerpo { padding: 20px 24px 22px; display: flex; flex-direction: column; gap: 10px; }
+.anu-popup-cuerpo h2 { margin: 0; font-size: 22px; line-height: 1.25; color: #081433; }
+.anu-popup-cuerpo p { margin: 0; color: #3d4b66; font-size: 15px; line-height: 1.55; white-space: pre-wrap; }
+.anu-popup-acciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.anu-popup-acciones a.anu-boton { margin-top: 0; }
+button.anu-popup-cerrar { background: transparent !important; color: #5b6b85 !important; border: none !important; box-shadow: none !important; font-weight: 600 !important; padding: 10px 12px !important; min-height: 0 !important; cursor: pointer; }
+button.anu-popup-cerrar:hover { color: #081433 !important; }
+.anu-chip { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #eef3ff; color: #1f5bff; }
+.anu-chip-sorteo { background: #fdf2f8; color: #be185d; }
+.anu-chip-promo { background: #ecfdf5; color: #047857; }
+.anu-chip-mantenimiento { background: #fff7ed; color: #c2410c; }
+.anu-video-externo { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.anu-video-externo iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+@keyframes anuAparece { from { opacity: 0; } to { opacity: 1; } }
+@keyframes anuSube { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 700px) {
+  .anu-banner .anu-medio { max-height: 180px; }
+  .anu-banner-texto { position: static; width: auto; background: #0e2257; padding: 14px 16px; }
+  .anu-banner-texto strong { font-size: 17px; }
+  .anu-popup { border-radius: 20px; }
+  .anu-popup-cuerpo { padding: 16px 18px 18px; }
+}

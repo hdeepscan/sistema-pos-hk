@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { MIME_PERMITIDOS, enlaceSeguro, videoExterno } from "../lib/anuncios.js";
 import { prisma } from "../lib/prisma.js";
 import { verificarSuperAdmin } from "./admin.js";
 import { CORREO_DUENO } from "../lib/super-admin.js";
@@ -362,11 +363,35 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
   // ---------- Anuncios ----------
   app.get("/anuncios", guardias, async () => prisma.anuncio.findMany({ orderBy: { creadoEn: "desc" }, take: 100 }));
 
-  const leerAnuncio = (b: any) => {
+  const FORMATOS = ["AVISO", "BANNER", "POPUP"];
+  const leerAnuncio = async (b: any) => {
+    const formato = FORMATOS.includes(b?.formato) ? b.formato : "AVISO";
     const titulo = String(b?.titulo ?? "").trim().slice(0, 120);
-    const mensaje = String(b?.mensaje ?? "").trim().slice(0, 1000);
-    if (!titulo || !mensaje) return { error: "Escribe el título y el mensaje" };
-    const tipo = ["INFO", "NOVEDAD", "MANTENIMIENTO"].includes(b?.tipo) ? b.tipo : "INFO";
+    const mensaje = String(b?.mensaje ?? "").trim().slice(0, 2000);
+    // Medio: archivo subido (imagen, GIF o video) o enlace de YouTube/Vimeo.
+    let mediaTipo: string | null = null;
+    let mediaId: string | null = null;
+    let mediaEnlace: string | null = null;
+    if (b?.mediaId) {
+      const m = await prisma.anuncioMedia.findUnique({ where: { id: String(b.mediaId) }, select: { id: true, mime: true } });
+      if (!m) return { error: "El archivo ya no existe. Súbelo de nuevo." };
+      mediaId = m.id;
+      mediaTipo = MIME_PERMITIDOS[m.mime]?.tipo ?? "IMAGEN";
+    } else if (b?.mediaEnlace) {
+      const v = videoExterno(b.mediaEnlace);
+      if (!v) return { error: "El enlace del video debe ser de YouTube o Vimeo" };
+      mediaTipo = v.tipo;
+      mediaEnlace = v.enlace;
+    }
+    if (!titulo && !mediaTipo) return { error: "Escribe un título o agrega una imagen o video" };
+    if (formato === "AVISO" && (!titulo || !mensaje)) return { error: "El aviso necesita título y mensaje" };
+    if (formato === "BANNER" && !mediaTipo) return { error: "El banner necesita una imagen, GIF o video" };
+    if (formato === "POPUP" && !mediaTipo && !mensaje) return { error: "La ventana necesita un mensaje, una imagen o un video" };
+    const botonTexto = String(b?.botonTexto ?? "").trim().slice(0, 40) || null;
+    const botonUrl = b?.botonUrl ? enlaceSeguro(b.botonUrl) : null;
+    if (b?.botonUrl && !botonUrl) return { error: "El enlace del botón no es válido (debe empezar por https://)" };
+    const tipo = ["INFO", "NOVEDAD", "MANTENIMIENTO", "PROMO", "SORTEO"].includes(b?.tipo) ? b.tipo : "INFO";
+    const frecuencia = ["UNA_VEZ", "DIARIA", "SIEMPRE"].includes(b?.frecuencia) ? b.frecuencia : "UNA_VEZ";
     const dirigidoA = ["TODOS", "PRUEBA", "PAGANDO", "VENCIDOS", "ELEGIDOS"].includes(b?.dirigidoA) ? b.dirigidoA : "TODOS";
     const empresaIds = dirigidoA === "ELEGIDOS" && Array.isArray(b?.empresaIds) ? b.empresaIds.map(String).slice(0, 500) : [];
     if (dirigidoA === "ELEGIDOS" && empresaIds.length === 0) return { error: "Elige al menos un negocio" };
@@ -374,11 +399,29 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
     const hasta = b?.hasta ? new Date(b.hasta) : null;
     if (isNaN(+desde) || (hasta && isNaN(+hasta))) return { error: "Fechas no válidas" };
     if (hasta && hasta <= desde) return { error: "La fecha de fin debe ser posterior al inicio" };
-    return { datos: { titulo, mensaje, tipo, dirigidoA, empresaIds, desde, hasta, activo: b?.activo === undefined ? true : !!b.activo } };
+    return {
+      datos: {
+        formato, titulo, mensaje, tipo, dirigidoA, empresaIds, desde, hasta, frecuencia,
+        mediaTipo, mediaId, mediaEnlace, botonTexto: botonUrl ? botonTexto || "Ver más" : null, botonUrl,
+        activo: b?.activo === undefined ? true : !!b.activo,
+      },
+    };
   };
 
+  // Subir imagen, GIF o video (en base64). Devuelve el id para usarlo en el anuncio.
+  app.post("/anuncios/media", { ...guardias, bodyLimit: 60 * 1024 * 1024 }, async (request, reply) => {
+    const b = (request.body ?? {}) as { mime?: string; base64?: string };
+    const regla = b.mime ? MIME_PERMITIDOS[b.mime] : undefined;
+    if (!regla || !b.base64) return reply.code(400).send({ error: "Formato no permitido. Usa JPG, PNG, WEBP, GIF, MP4 o WEBM." });
+    const datos = Buffer.from(String(b.base64).replace(/^data:[^;]+;base64,/, ""), "base64");
+    if (datos.length === 0) return reply.code(400).send({ error: "El archivo está vacío" });
+    if (datos.length > regla.maxMB * 1024 * 1024) return reply.code(400).send({ error: `El archivo pesa más de ${regla.maxMB} MB. Para videos largos usa un enlace de YouTube.` });
+    const m = await prisma.anuncioMedia.create({ data: { mime: b.mime!, tamano: datos.length, datos } });
+    return { id: m.id, mediaTipo: regla.tipo, tamano: datos.length };
+  });
+
   app.post("/anuncios", guardias, async (request, reply) => {
-    const r = leerAnuncio(request.body);
+    const r = await leerAnuncio(request.body);
     if ("error" in r) return reply.code(400).send({ error: r.error });
     const a = await prisma.anuncio.create({ data: r.datos! });
     await auditar(request, "CREAR_ANUNCIO", a.id, { titulo: a.titulo, dirigidoA: a.dirigidoA });
@@ -387,7 +430,7 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
 
   app.put("/anuncios/:id", guardias, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const r = leerAnuncio(request.body);
+    const r = await leerAnuncio(request.body);
     if ("error" in r) return reply.code(400).send({ error: r.error });
     const a = await prisma.anuncio.update({ where: { id }, data: r.datos! }).catch(() => null);
     if (!a) return reply.code(404).send({ error: "Anuncio no encontrado" });
@@ -395,7 +438,13 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
   });
 
   app.delete("/anuncios/:id", guardias, async (request) => {
-    await prisma.anuncio.deleteMany({ where: { id: (request.params as { id: string }).id } });
+    const id = (request.params as { id: string }).id;
+    const a = await prisma.anuncio.findUnique({ where: { id }, select: { mediaId: true } });
+    await prisma.anuncio.deleteMany({ where: { id } });
+    // El archivo se borra si ningún otro anuncio lo usa.
+    if (a?.mediaId && !(await prisma.anuncio.count({ where: { mediaId: a.mediaId } }))) {
+      await prisma.anuncioMedia.deleteMany({ where: { id: a.mediaId } });
+    }
     return { ok: true };
   });
 
