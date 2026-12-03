@@ -2,6 +2,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { bufferABase64, textoABase64 } from "./base64";
+import { electronAPI } from "./electron-api";
 
 export interface ColumnaExport<T = any> {
   encabezado: string;
@@ -30,7 +31,7 @@ export async function exportarExcel<T>(nombreArchivo: string, columnas: ColumnaE
   const libro = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(libro, hoja, "Datos");
   const arrayBuffer = XLSX.write(libro, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
-  await window.pos.guardarArchivo({
+  await electronAPI.guardarArchivo({
     nombreSugerido: `${nombreArchivo}.xlsx`,
     contenidoBase64: bufferABase64(arrayBuffer),
   });
@@ -40,9 +41,9 @@ export async function exportarCSV<T>(nombreArchivo: string, columnas: ColumnaExp
   const encabezado = columnas.map((c) => escaparCsv(c.encabezado)).join(",");
   const cuerpo = filas.map((fila) => columnas.map((c) => escaparCsv(valorFila(c, fila))).join(","));
   const contenido = [encabezado, ...cuerpo].join("\n");
-  await window.pos.guardarArchivo({
+  await electronAPI.guardarArchivo({
     nombreSugerido: `${nombreArchivo}.csv`,
-    contenidoBase64: textoABase64(contenido),
+    contenidoBase64: textoABase64("\uFEFF" + contenido),
   });
 }
 
@@ -60,10 +61,10 @@ export async function exportarPDF<T>(
     head: [columnas.map((c) => c.encabezado)],
     body: filas.map((fila) => columnas.map((c) => valorFila(c, fila))),
     styles: { fontSize: 8 },
-    headStyles: { fillColor: [79, 70, 229] },
+    headStyles: { fillColor: [31, 91, 255] },
   });
   const arrayBuffer = doc.output("arraybuffer");
-  await window.pos.guardarArchivo({
+  await electronAPI.guardarArchivo({
     nombreSugerido: `${nombreArchivo}.pdf`,
     contenidoBase64: bufferABase64(arrayBuffer),
   });
@@ -85,7 +86,7 @@ export async function exportarExcelHojas(
     XLSX.utils.book_append_sheet(libro, hoja, h.nombre.slice(0, 31));
   }
   const arrayBuffer = XLSX.write(libro, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
-  await window.pos.guardarArchivo({
+  await electronAPI.guardarArchivo({
     nombreSugerido: `${nombreArchivo}.xlsx`,
     contenidoBase64: bufferABase64(arrayBuffer),
   });

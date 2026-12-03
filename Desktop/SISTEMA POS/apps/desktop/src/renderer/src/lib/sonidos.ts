@@ -1,3 +1,4 @@
+import { electronAPI } from "./electron-api";
 // Efectos de sonido sintetizados con Web Audio API (sin archivos de audio):
 // cada evento es una secuencia corta de tonos. Respeta el volumen y el
 // activar/desactivar guardados en la configuracion de la app.
@@ -75,7 +76,7 @@ const SECUENCIAS: Record<Sonido, (v: number) => void> = {
 
 export async function reproducir(sonido: Sonido) {
   try {
-    const config = await window.pos.getConfig();
+    const config = await electronAPI.getConfig();
     if (!config.sonidoActivado) return;
     SECUENCIAS[sonido](Math.max(0, Math.min(1, config.sonidoVolumen)) * 0.3);
   } catch {

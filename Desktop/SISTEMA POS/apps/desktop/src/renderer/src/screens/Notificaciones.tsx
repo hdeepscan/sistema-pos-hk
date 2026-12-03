@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { mensajeError } from "../lib/errores";
+import { electronAPI } from "../lib/electron-api";
 
 interface Pedido {
   id: string;
@@ -105,7 +106,7 @@ export default function Notificaciones() {
       alert("Shopify no está conectado. Configura tu conexión a Shopify en el módulo de Shopify.");
       return;
     }
-    window.pos.abrirEnlaceExterno(`https://${shopDomain}/admin/orders/${ordenId}`);
+    electronAPI.abrirEnlaceExterno(`https://${shopDomain}/admin/orders/${ordenId}`);
   }
 
   return (

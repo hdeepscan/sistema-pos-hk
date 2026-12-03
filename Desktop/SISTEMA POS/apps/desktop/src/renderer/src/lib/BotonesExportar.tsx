@@ -20,6 +20,9 @@ export function BotonesExportar<T>({
       if (tipo === "xlsx") await exportarExcel(nombreArchivo, columnas, filas);
       else if (tipo === "pdf") await exportarPDF(nombreArchivo, titulo, columnas, filas);
       else await exportarCSV(nombreArchivo, columnas, filas);
+    } catch (err) {
+      console.error("Error exportando", err);
+      window.alert("No se pudo generar el archivo. Intenta de nuevo y, si sigue fallando, escríbenos por soporte.");
     } finally {
       setExportando(null);
     }

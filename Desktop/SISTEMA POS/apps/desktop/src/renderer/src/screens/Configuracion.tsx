@@ -119,23 +119,23 @@ export default function Configuracion() {
 
   async function cambiarSonidoActivado(activo: boolean) {
     setSonidoActivado(activo);
-    await window.pos.setConfig({ sonidoActivado: activo });
+    await electronAPI.setConfig({ sonidoActivado: activo });
     if (activo) void reproducir("venta");
   }
 
   async function cambiarVolumen(valor: number) {
     setSonidoVolumen(valor);
-    await window.pos.setConfig({ sonidoVolumen: valor });
+    await electronAPI.setConfig({ sonidoVolumen: valor });
   }
 
   async function guardarImpresora(nombre: string) {
     setImpresoraSeleccionada(nombre);
-    await window.pos.setConfig({ printerName: nombre || null });
+    await electronAPI.setConfig({ printerName: nombre || null });
   }
 
   async function guardarCalibracion(e: React.FormEvent) {
     e.preventDefault();
-    await window.pos.setConfig({
+    await electronAPI.setConfig({
       etiquetaAnchoMm: Number(etqAncho) || 50,
       etiquetaAltoMm: Number(etqAlto) || 25,
       etiquetaOffsetXMm: Number(etqOffsetX) || 0,
@@ -370,7 +370,7 @@ export default function Configuracion() {
         {estadoUpdate?.estado === "disponible" && (
           <div style={{ marginTop: 10 }}>
             <p style={{ fontSize: 13, margin: "0 0 8px" }}>Hay una version nueva disponible: {estadoUpdate.version}</p>
-            <button type="button" onClick={() => window.pos.descargarActualizacion()}>
+            <button type="button" onClick={() => electronAPI.descargarActualizacion()}>
               Descargar actualizacion
             </button>
           </div>
@@ -381,7 +381,7 @@ export default function Configuracion() {
         {estadoUpdate?.estado === "listo-para-instalar" && (
           <div style={{ marginTop: 10 }}>
             <p style={{ fontSize: 13, margin: "0 0 8px" }}>Actualizacion lista. Se instalara al reiniciar la app.</p>
-            <button type="button" onClick={() => window.pos.instalarActualizacion()}>
+            <button type="button" onClick={() => electronAPI.instalarActualizacion()}>
               Reiniciar e instalar ahora
             </button>
           </div>
