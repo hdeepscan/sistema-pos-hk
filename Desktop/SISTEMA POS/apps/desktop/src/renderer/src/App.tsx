@@ -201,6 +201,7 @@ export default function App() {
             path="/checkout"
             element={<CheckoutPage isRegistration onBack={() => window.history.back()} />}
           />
+          <Route path="/registro" element={<Login modoInicial="registro" />} />
           <Route path="/legal/privacidad" element={<PoliticaPrivacidad />} />
           <Route path="/legal/terminos" element={<TerminosCondiciones />} />
           <Route path="/legal/cookies" element={<PoliticaCookies />} />
@@ -269,6 +270,11 @@ export default function App() {
     setIsMobileState(newValue);
     setMobilePreference(newValue);
   };
+
+  // Planes y pago: siempre accesibles, aunque el plan esté vencido (fuera del menú y de los bloqueos).
+  if (location.pathname === "/suscripcion" || location.pathname === "/checkout") {
+    return location.pathname === "/suscripcion" ? <Suscripcion /> : <CheckoutPage />;
+  }
 
   return (
     <>

@@ -29,7 +29,7 @@ export async function validarCupon(
   if (tipoPlan === "TRIAL_5D") return { ok: false, error: "Los cupones no aplican al plan de prueba" };
   if (c.soloPrimerPago && empresaId && !empresaId.startsWith("temp-")) {
     const previo = await prisma.pago.count({
-      where: { empresaId, estado: "COMPLETADO", tipoPlan: { in: ["MENSUAL", "TRIMESTRAL", "ANUAL"] } },
+      where: { empresaId, estado: "COMPLETADO", tipoPlan: { in: ["MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"] } },
     });
     if (previo > 0) return { ok: false, error: "Ese cupón es solo para el primer pago" };
   }

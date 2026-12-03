@@ -25,7 +25,7 @@ const PAYU_CONFIG = {
 export interface PayUOrderData {
   empresaId: string;
   referenciaPago: string;
-  tipoPlan: "MENSUAL" | "TRIMESTRAL" | "ANUAL";
+  tipoPlan: "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL";
   monto: number;
   usuariosAdicionales?: number;
   email: string;

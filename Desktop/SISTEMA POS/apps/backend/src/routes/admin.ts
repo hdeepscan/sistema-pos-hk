@@ -189,6 +189,7 @@ export default async function adminRoutes(app: FastifyInstance) {
       const planSuscripcion =
         tipoLicencia === "prueba" ? "TRIAL_5D"
         : tipoLicencia === "trimestral" ? "TRIMESTRAL"
+        : tipoLicencia === "semestral" ? "SEMESTRAL"
         : tipoLicencia === "anual" ? "ANUAL"
         : "MENSUAL";
 

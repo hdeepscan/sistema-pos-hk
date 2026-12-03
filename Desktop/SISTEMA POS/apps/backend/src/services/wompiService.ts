@@ -18,7 +18,7 @@ const WOMPI_CONFIG = {
 export interface WompiOrderData {
   empresaId: string;
   referenciaPago: string;
-  tipoPlan: "TRIAL_5D" | "MENSUAL" | "TRIMESTRAL" | "ANUAL" | "USUARIOS_ADICIONALES" | "FACTURACION_ELECTRONICA";
+  tipoPlan: "TRIAL_5D" | "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL" | "USUARIOS_ADICIONALES" | "FACTURACION_ELECTRONICA";
   /** Ruta de la app a la que vuelve el cliente tras pagar (por defecto la de suscripción). */
   redirectPath?: string;
   monto: number;
@@ -98,6 +98,16 @@ export class WompiService {
     return firma;
   }
 
+  /** Prellena en Wompi el correo, el nombre y el celular del cliente (así no los vuelve a escribir). */
+  private datosCliente(datos: WompiOrderData): string {
+    let extra = "";
+    if (datos.email) extra += `&customer-data:email=${encodeURIComponent(datos.email)}`;
+    if (datos.nombre) extra += `&customer-data:full-name=${encodeURIComponent(datos.nombre)}`;
+    const cel = (datos.telefono ?? "").replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
+    if (/^3\d{9}$/.test(cel)) extra += `&customer-data:phone-number=${cel}&customer-data:phone-number-prefix=%2B57`;
+    return extra;
+  }
+
   /**
    * Crear transacción en Wompi
    */
@@ -121,7 +131,7 @@ export class WompiService {
       const redirectUrl = `${appUrl}/#${datos.redirectPath ?? "/checkout?pago=exitoso"}`;
 
       // Usar Wompi Web Checkout dinámico (/p/ con parámetros + signature:integrity + redirect)
-      const checkoutUrl = `https://checkout.wompi.co/p/?public-key=${this.publicKey}&currency=COP&amount-in-cents=${monto}&reference=${referenciaPago}&redirect-url=${encodeURIComponent(redirectUrl)}&signature:integrity=${firma}`;
+      const checkoutUrl = `https://checkout.wompi.co/p/?public-key=${this.publicKey}&currency=COP&amount-in-cents=${monto}&reference=${referenciaPago}&redirect-url=${encodeURIComponent(redirectUrl)}&signature:integrity=${firma}${this.datosCliente(datos)}`;
 
       console.log("🔗 Checkout URL lista");
       console.log(`✓ Checkout creado: ${referenciaPago}`);

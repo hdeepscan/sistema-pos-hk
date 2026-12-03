@@ -47,6 +47,7 @@ enum TipoPlan {
   TRIAL_5D
   MENSUAL
   TRIMESTRAL
+  SEMESTRAL
   ANUAL
   USUARIOS_ADICIONALES
   FACTURACION_ELECTRONICA
@@ -86,7 +87,10 @@ model Empresa {
 
   // Suscripción: fecha de vencimiento y tipo de plan actual
   fechaVencimiento DateTime? // null = nunca caduca, para empresas heredadas
-  planSuscripcion  String    @default("TRIAL_5D") // TRIAL_5D, MENSUAL, TRIMESTRAL, ANUAL
+  planSuscripcion  String    @default("TRIAL_5D") // TRIAL_5D, MENSUAL, TRIMESTRAL, SEMESTRAL, ANUAL
+
+  // Celular de contacto del dueño (se pide al registrarse)
+  celular String?
 
   // Límite de usuarios: base es 2, incrementa al comprar usuarios adicionales ($10,000 COP c/u)
   limiteUsuarios Int @default(2)

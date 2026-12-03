@@ -45,7 +45,7 @@ export async function plataformaPublicaRoutes(app: FastifyInstance) {
     if (bloqueadoPor(clave, 20)) return reply.code(429).send({ error: "Demasiados intentos. Espera unos minutos." });
     sumarIntento(clave, 10 * 60_000);
     const { codigo, tipoPlan } = (request.body ?? {}) as { codigo?: string; tipoPlan?: string };
-    if (!tipoPlan || !["MENSUAL", "TRIMESTRAL", "ANUAL"].includes(tipoPlan)) return reply.code(400).send({ error: "Elige un plan" });
+    if (!tipoPlan || !["MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"].includes(tipoPlan)) return reply.code(400).send({ error: "Elige un plan" });
     const plan = await prisma.precioPlan.findUnique({ where: { tipoPlan: tipoPlan as any } });
     if (!plan) return reply.code(404).send({ error: "Plan no encontrado" });
     // Si hay sesión, se revisa si el cupón es solo para el primer pago.

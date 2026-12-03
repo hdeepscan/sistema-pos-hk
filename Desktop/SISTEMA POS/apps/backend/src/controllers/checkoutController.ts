@@ -32,7 +32,9 @@ export async function obtenerPlanes(
   reply: FastifyReply
 ) {
   try {
+    // Solo los planes de suscripción que estén activos (no los paquetes de usuarios ni de facturas).
     const planes = await prisma.precioPlan.findMany({
+      where: { activo: true, tipoPlan: { in: ["TRIAL_5D", "MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"] } },
       orderBy: { diasDuracion: "asc" },
     });
 
@@ -186,10 +188,12 @@ export async function crearCheckout(
   try {
     const usuario = (request as any).usuario;
     const empresaIdAuth = (request as any).empresaId;
-    const { tipoPlan, usuariosAdicionales = 0, email, nombre, isRegistration, empresaNombre, password, cupon } = request.body as any;
+    const { tipoPlan, usuariosAdicionales: usuariosPedidos = 0, email, nombre, isRegistration, empresaNombre, password, cupon, celular } = request.body as any;
+    const usuariosAdicionales = Math.max(0, Math.min(100, Math.floor(Number(usuariosPedidos) || 0)));
+    const celularLimpio = typeof celular === "string" ? celular.replace(/[^\d+]/g, "") : "";
 
     // Validar plan
-    if (!["TRIAL_5D", "MENSUAL", "TRIMESTRAL", "ANUAL"].includes(tipoPlan)) {
+    if (!["TRIAL_5D", "MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"].includes(tipoPlan)) {
       return reply.status(400).send({ error: "Plan inválido" });
     }
 
@@ -206,6 +210,9 @@ export async function crearCheckout(
       }
       if (typeof password !== "string" || password.length < 8) {
         return reply.status(400).send({ error: "La contraseña debe tener al menos 8 caracteres" });
+      }
+      if (celularLimpio.replace(/\D/g, "").length < 10) {
+        return reply.status(400).send({ error: "Escribe un número de celular válido (10 dígitos)" });
       }
       const correo = await validarCorreoNuevo(email);
       if (!correo.ok) return reply.status(correo.codigo).send({ error: correo.error });
@@ -240,8 +247,8 @@ export async function crearCheckout(
       where: { tipoPlan },
     });
 
-    if (!precioPlan) {
-      return reply.status(404).send({ error: "Plan no encontrado" });
+    if (!precioPlan || !precioPlan.activo) {
+      return reply.status(404).send({ error: "Ese plan no está disponible" });
     }
 
     // Calcular monto total
@@ -273,7 +280,7 @@ export async function crearCheckout(
       usuariosAdicionales,
       email: userEmail,
       nombre: userName,
-      telefono: "",
+      telefono: isRegistration ? celularLimpio : "",
     });
 
     // En modo registro, preparar datos temporales para guardar en Pago
@@ -284,6 +291,7 @@ export async function crearCheckout(
         adminNombre: userName,
         adminEmail: userEmail,
         adminPasswordHash: await hashPassword(password),
+        celular: celularLimpio,
         tipoPlan,
       });
       console.log(`📝 Datos de registro preparados para referencia: ${referenciaPago}`);
@@ -386,7 +394,7 @@ export async function confirmarPago(
     // Crear/Actualizar licencia
     await crearLicenciaPagada(
       empresaId,
-      tipoPlan as "MENSUAL" | "TRIMESTRAL" | "ANUAL",
+      tipoPlan as "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL",
       usuariosAdicionales
     );
 
@@ -461,7 +469,7 @@ export async function webhookPago(
       // Crear/Actualizar licencia
       await crearLicenciaPagada(
         pago.empresaId,
-        pago.tipoPlan as "MENSUAL" | "TRIMESTRAL" | "ANUAL",
+        pago.tipoPlan as "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL",
         pago.usuariosAdicionales || 0
       );
 

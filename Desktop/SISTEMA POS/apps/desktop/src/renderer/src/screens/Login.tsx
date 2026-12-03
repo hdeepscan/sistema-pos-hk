@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSesionStore } from "../lib/store";
 import { AdminLoginModal } from "../components/AdminLoginModal";
@@ -533,9 +533,12 @@ const loginStyles = `
   }
 `;
 
-export default function Login() {
+export default function Login({ modoInicial = "login" }: { modoInicial?: "login" | "registro" } = {}) {
   const navigate = useNavigate();
-  const [modo, setModo] = useState<"login" | "registro" | "forgot-password">("login");
+  const location = useLocation();
+  // Plan elegido desde la página web (ej. #/registro?plan=ANUAL); se preselecciona al pagar.
+  const planDeLaWeb = (new URLSearchParams(location.search).get("plan") ?? "").toUpperCase();
+  const [modo, setModo] = useState<"login" | "registro" | "forgot-password">(modoInicial);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mostrarPassword, setMostrarPassword] = useState(false);
@@ -548,6 +551,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [empresaNombre, setEmpresaNombre] = useState("");
   const [adminNombre, setAdminNombre] = useState("");
+  const [celular, setCelular] = useState("");
 
   const setSesion = useSesionStore((s) => s.setSesion);
   const setRegistroDatos = useSesionStore((s) => s.setRegistroDatos);
@@ -673,6 +677,9 @@ export default function Login() {
     if (!empresaNombre) newErrors.empresa = "Nombre de empresa requerido";
     if (!adminNombre) newErrors.admin = "Nombre requerido";
     if (!email) newErrors.email = "Email requerido";
+    const digitosCelular = celular.replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");
+    if (!digitosCelular) newErrors.celular = "Celular requerido";
+    else if (!/^3\d{9}$/.test(digitosCelular)) newErrors.celular = "Escribe un celular de 10 dígitos (ej. 300 123 4567)";
     if (!password) newErrors.password = "Contraseña requerida";
     if (password && password.length < 8) newErrors.password = "Mínimo 8 caracteres";
     if (!aceptaTerminos) newErrors.terminos = "Debes aceptar los términos y condiciones";
@@ -687,10 +694,11 @@ export default function Login() {
     setRegistroDatos({
       empresaNombre,
       adminNombre,
-      adminEmail: email,
+      adminEmail: email.trim().toLowerCase(),
       adminPassword: password,
+      celular: digitosCelular,
     });
-    navigate("/checkout");
+    navigate("/checkout", { state: planDeLaWeb ? { plan: planDeLaWeb } : undefined });
   }
 
   return (
@@ -722,7 +730,7 @@ export default function Login() {
               fontSize: "13px",
               color: "#0369a1"
             }}>
-              Planes de pago flexibles • Comienza hoy • Acceso completo
+              En el siguiente paso eliges tu plan • Pago seguro con Wompi
             </div>
           )}
 
@@ -780,6 +788,23 @@ export default function Login() {
                     }}
                   />
                   {fieldErrors.admin && <div className="form-error">{fieldErrors.admin}</div>}
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Celular (WhatsApp)</label>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    className="form-input"
+                    placeholder="300 123 4567"
+                    value={celular}
+                    onChange={(e) => {
+                      setCelular(e.target.value);
+                      setFieldErrors({ ...fieldErrors, celular: "" });
+                    }}
+                  />
+                  {fieldErrors.celular && <div className="form-error">{fieldErrors.celular}</div>}
                 </div>
               </>
             )}
@@ -928,7 +953,7 @@ export default function Login() {
                     ? "Acceder"
                     : modo === "forgot-password"
                       ? "Enviar Enlace"
-                      : "Crear Cuenta"}
+                      : "Crear cuenta y elegir plan"}
               </span>
             </button>
           </form>

@@ -167,7 +167,7 @@ export async function crearLicenciaTrial(empresaId: string): Promise<any> {
  */
 export async function crearLicenciaPagada(
   empresaId: string,
-  tipoPlan: "MENSUAL" | "TRIMESTRAL" | "ANUAL",
+  tipoPlan: "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL",
   usuariosAdicionales: number = 0
 ): Promise<any> {
   try {
@@ -252,7 +252,7 @@ export async function registrarPago(datos: {
   empresaId: string;
   referenciaPago: string;
   monto: number;
-  tipoPlan: "MENSUAL" | "TRIMESTRAL" | "ANUAL";
+  tipoPlan: "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL";
   usuariosAdicionales?: number;
   transaccionId?: string;
 }): Promise<any> {

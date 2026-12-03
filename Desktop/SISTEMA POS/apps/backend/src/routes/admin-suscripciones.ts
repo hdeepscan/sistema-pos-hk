@@ -101,6 +101,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
         planSuscripcion: true,
         fechaVencimiento: true,
         fechaRegistro: true,
+        celular: true,
         limiteUsuarios: true,
         bloqueada_por_admin: true,
         razon_bloqueo: true,
@@ -143,6 +144,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
       id: empresa.id,
       nombre: empresa.nombre,
       fechaRegistro: empresa.fechaRegistro,
+      celular: empresa.celular,
       etiquetas: empresa.etiquetas,
       suscripcion: {
         plan: empresa.planSuscripcion,

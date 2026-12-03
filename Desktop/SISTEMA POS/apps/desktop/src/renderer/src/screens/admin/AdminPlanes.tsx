@@ -32,6 +32,7 @@ interface Cupon {
 const PLANES_PAGOS = [
   ["MENSUAL", "Mensual"],
   ["TRIMESTRAL", "Trimestral"],
+  ["SEMESTRAL", "Semestral"],
   ["ANUAL", "Anual"],
 ];
 const CUPON_VACIO = { codigo: "", descripcion: "", tipo: "PORCENTAJE", valor: "", planes: [] as string[], soloPrimerPago: false, usosMaximos: "", vence: "", activo: true };

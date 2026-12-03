@@ -18,6 +18,7 @@ const NOMBRE_PLAN: Record<string, string> = {
   TRIAL_5D: "Prueba",
   MENSUAL: "Mensual",
   TRIMESTRAL: "Trimestral",
+  SEMESTRAL: "Semestral",
   ANUAL: "Anual",
   USUARIOS_ADICIONALES: "Usuarios adicionales",
   FACTURACION_ELECTRONICA: "Facturación electrónica",
@@ -59,6 +60,7 @@ type Ficha = {
   id: string;
   nombre: string;
   fechaRegistro: string;
+  celular?: string | null;
   etiquetas: string[];
   suscripcion: {
     plan: string;
@@ -184,7 +186,19 @@ export default function FichaCliente({
         <div className="drawer-header">
           <div>
             <h3 className="drawer-title">{ficha?.nombre ?? "Cargando…"}</h3>
-            {ficha && <div className="fc-sub">Cliente desde {fecha(ficha.fechaRegistro)}</div>}
+            {ficha && (
+              <div className="fc-sub">
+                Cliente desde {fecha(ficha.fechaRegistro)}
+                {ficha.celular && (
+                  <>
+                    {" · "}
+                    <a href={`https://wa.me/57${ficha.celular.replace(/\D/g, "").slice(-10)}`} target="_blank" rel="noreferrer">
+                      📱 {ficha.celular}
+                    </a>
+                  </>
+                )}
+              </div>
+            )}
           </div>
           <button className="drawer-close" onClick={onCerrar} aria-label="Cerrar">
             ✕
@@ -260,6 +274,7 @@ export default function FichaCliente({
                         <select className="form-select" value={form.pagoPlan} onChange={(e) => setForm({ ...form, pagoPlan: e.target.value })}>
                           <option value="MENSUAL">Mensual (30 días)</option>
                           <option value="TRIMESTRAL">Trimestral (90 días)</option>
+                          <option value="SEMESTRAL">Semestral (180 días)</option>
                           <option value="ANUAL">Anual (1 año)</option>
                         </select>
                       </label>
@@ -368,6 +383,7 @@ export default function FichaCliente({
                       <option value="TRIAL_5D">Prueba</option>
                       <option value="MENSUAL">Mensual</option>
                       <option value="TRIMESTRAL">Trimestral</option>
+                      <option value="SEMESTRAL">Semestral</option>
                       <option value="ANUAL">Anual</option>
                     </select>
                     <button

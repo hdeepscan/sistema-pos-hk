@@ -4,7 +4,7 @@
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-export const PLANES = ["TRIAL_5D", "MENSUAL", "TRIMESTRAL", "ANUAL"] as const;
+export const PLANES = ["TRIAL_5D", "MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"] as const;
 export type PlanSuscripcion = (typeof PLANES)[number];
 
 export const NOMBRE_PLAN: Record<string, string> = {
@@ -12,6 +12,7 @@ export const NOMBRE_PLAN: Record<string, string> = {
   TRIAL: "Prueba",
   MENSUAL: "Mensual",
   TRIMESTRAL: "Trimestral",
+  SEMESTRAL: "Semestral",
   ANUAL: "Anual",
 };
 
@@ -22,6 +23,7 @@ export function calcularNuevoVencimiento(plan: string, vencimientoActual: Date |
   const base = new Date(Math.max(ahora.getTime(), vencimientoActual?.getTime() ?? 0));
   if (plan === "ANUAL") base.setFullYear(base.getFullYear() + 1);
   else if (plan === "TRIMESTRAL") base.setDate(base.getDate() + 90);
+  else if (plan === "SEMESTRAL") base.setDate(base.getDate() + 180);
   else if (plan === "TRIAL_5D") base.setDate(base.getDate() + 5);
   else base.setDate(base.getDate() + 30);
   return base;

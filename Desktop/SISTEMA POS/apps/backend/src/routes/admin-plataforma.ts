@@ -12,8 +12,8 @@ import { negocioCentrala } from "../lib/facturacion-centrala.js";
 // para el contador y ajustes.
 
 const DIA = 86400000;
-const PLANES_PAGOS = ["MENSUAL", "TRIMESTRAL", "ANUAL"];
-const MESES_PLAN: Record<string, number> = { MENSUAL: 1, TRIMESTRAL: 3, ANUAL: 12 };
+const PLANES_PAGOS = ["MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"];
+const MESES_PLAN: Record<string, number> = { MENSUAL: 1, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 };
 
 /** Primer día (hora Colombia) del mes que contiene la fecha, desplazado `delta` meses. */
 function inicioMesColombia(base: Date, delta = 0) {

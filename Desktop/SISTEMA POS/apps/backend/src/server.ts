@@ -47,6 +47,7 @@ import { soporteRoutes } from "./routes/soporte.js";
 import { plataformaPublicaRoutes } from "./routes/plataforma-publica.js";
 import { registrarErrorPlataforma } from "./lib/plataforma.js";
 import { iniciarRecordatorios } from "./lib/recordatorios.js";
+import { aplicarPreciosNuevos } from "./lib/precios-planes.js";
 import { iniciarPollerShopify } from "./lib/poller.js";
 import { facturacionRoutes } from "./routes/facturacion.js";
 import { nominaRoutes } from "./routes/nomina.js";
@@ -249,6 +250,7 @@ iniciarPollerShopify();
 iniciarFacturacionElectronica();
 void revisarCorreoDueno();
 iniciarRecordatorios();
+void aplicarPreciosNuevos();
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
   console.error(
     "[seguridad] ⚠️⚠️ JWT_SECRET no está configurada o es muy corta: cualquiera podría fabricar sesiones. Configúrala en Railway con un valor largo y aleatorio."

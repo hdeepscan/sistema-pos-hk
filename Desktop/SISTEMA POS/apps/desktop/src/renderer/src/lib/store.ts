@@ -10,6 +10,7 @@ interface RegistroDatos {
   empresaNombre: string;
   adminNombre: string;
   adminEmail: string;
+  celular?: string;
   adminPassword: string;
 }
 

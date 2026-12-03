@@ -147,7 +147,7 @@ async function procesarUsuariosAdicionales(empresaId: string | null, datosRegist
 }
 
 async function crearEmpresaDesdeRegistro(referenciaPago: string, datosRegistro: any, tipoPlanPago: string) {
-  const { empresaNombre, adminNombre, adminEmail, adminPasswordHash } = datosRegistro;
+  const { empresaNombre, adminNombre, adminEmail, adminPasswordHash, celular } = datosRegistro;
   if (!empresaNombre || !adminNombre || !adminEmail || !adminPasswordHash) {
     throw new Error(`Datos de registro incompletos para ${referenciaPago}`);
   }
@@ -165,6 +165,7 @@ async function crearEmpresaDesdeRegistro(referenciaPago: string, datosRegistro: 
         plan: tipoPlan,
         planSuscripcion: tipoPlan,
         fechaVencimiento: calcularFechaVencimiento(tipoPlan),
+        celular: typeof celular === "string" && celular ? celular : null,
         activo: true,
       },
     });
@@ -209,6 +210,8 @@ function calcularFechaVencimiento(tipoPlan: string): Date {
     ahora.setDate(ahora.getDate() + 30);
   } else if (tipoPlan === "TRIMESTRAL") {
     ahora.setDate(ahora.getDate() + 90);
+  } else if (tipoPlan === "SEMESTRAL") {
+    ahora.setDate(ahora.getDate() + 180);
   } else if (tipoPlan === "ANUAL") {
     ahora.setFullYear(ahora.getFullYear() + 1);
   }
