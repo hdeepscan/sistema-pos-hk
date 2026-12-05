@@ -34,7 +34,7 @@ export default function AdminAlertas() {
   const [alertas, setAlertas] = useState<Alerta[] | null>(null);
   const [filtro, setFiltro] = useState<string>("TODAS");
   const [error, setError] = useState<string | null>(null);
-  const [ajustes, setAjustes] = useState<{ recordatoriosAuto: boolean; correoAvisos: string } | null>(null);
+  const [ajustes, setAjustes] = useState<{ recordatoriosAuto: boolean; correoAvisos: string; diasGracia: number } | null>(null);
   const [correo, setCorreo] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -97,9 +97,32 @@ export default function AdminAlertas() {
               }}
             />
             <span>
-              <strong>Recordatorios de renovación automáticos</strong>
-              <small>Correo y notificación al cliente 7 y 3 días antes de vencer, el día del vencimiento y 2 días después.</small>
+              <strong>Cobranza automática</strong>
+              <small>Correo con el link directo de Wompi y notificación al cliente 3 días antes de vencer, el día del vencimiento, y 2 y 5 días después.</small>
             </span>
+          </label>
+          <label className="ap-gracia">
+            <span>
+              <strong>Días de gracia</strong>
+              <small>Después de vencer, el cliente sigue vendiendo estos días. Luego su cuenta queda en solo lectura: ve su información pero no puede vender hasta pagar. Las pruebas gratis no tienen gracia.</small>
+            </span>
+            <select
+              value={ajustes.diasGracia}
+              onChange={async (e) => {
+                try {
+                  const { data } = await api.put("/admin/ajustes", { diasGracia: Number(e.target.value) });
+                  setAjustes(data);
+                } catch (err) {
+                  setError(mensajeError(err, "No se pudo guardar"));
+                }
+              }}
+            >
+              {[0, 1, 2, 3, 4, 5, 7, 10, 15].map((d) => (
+                <option key={d} value={d}>
+                  {d === 0 ? "Sin gracia" : d === 1 ? "1 día" : `${d} días`}
+                </option>
+              ))}
+            </select>
           </label>
           <div className="ap-correo-avisos">
             <label>

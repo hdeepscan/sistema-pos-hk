@@ -4,7 +4,7 @@ import type { Permiso, RolUsuario } from "@sistema-pos/shared";
 import { PERMISOS_POR_ROL } from "@sistema-pos/shared";
 import { prisma } from "./prisma.js";
 import { esSuperAdmin } from "./super-admin.js";
-import { estaVencida } from "./suscripcion.js";
+import { enSoloLectura } from "./cobranza.js";
 
 // Con la suscripción vencida el negocio queda en "solo consulta": puede entrar y ver su
 // información, pero no vender ni modificar nada, salvo lo necesario para renovar.
@@ -68,7 +68,7 @@ export async function registerJwt(app: FastifyInstance) {
         rol: true,
         permisos: true,
         email: true,
-        empresa: { select: { activo: true, fechaVencimiento: true, bloqueada_por_admin: true, razon_bloqueo: true } },
+        empresa: { select: { activo: true, fechaVencimiento: true, planSuscripcion: true, bloqueada_por_admin: true, razon_bloqueo: true } },
       },
     });
     if (!usuario || !usuario.activo || !usuario.empresa.activo) {
@@ -84,11 +84,12 @@ export async function registerJwt(app: FastifyInstance) {
           codigo: "EMPRESA_BLOQUEADA",
         });
       }
-      if (estaVencida(usuario.empresa.fechaVencimiento) && !METODOS_LECTURA.has(request.method)) {
+      // Vencido pero en días de gracia: sigue funcionando normal. Pasada la gracia: solo lectura.
+      if (!METODOS_LECTURA.has(request.method) && (await enSoloLectura(usuario.empresa.fechaVencimiento, usuario.empresa.planSuscripcion))) {
         const ruta = request.url.replace(/^\/api(?=\/)/, "");
         if (!RUTAS_PERMITIDAS_VENCIDA.some((r) => ruta.startsWith(r))) {
           return reply.code(402).send({
-            error: "Tu suscripción venció. Puedes consultar tu información, pero para vender o hacer cambios debes renovar tu plan.",
+            error: "Tu plan venció y tu cuenta está en solo lectura. Puedes consultar tu información, pero para vender o hacer cambios debes renovar tu plan.",
             codigo: "SUSCRIPCION_VENCIDA",
             fechaVencimiento: usuario.empresa.fechaVencimiento,
           });

@@ -1,3 +1,4 @@
+import { enviarRecordatorio } from "../lib/recordatorios.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { randomBytes } from "node:crypto";
 import { prisma } from "../lib/prisma.js";
@@ -301,49 +302,19 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
     if (!Array.isArray(empresaIds) || empresaIds.length === 0 || empresaIds.length > 200) {
       return reply.code(400).send({ error: "Elige a quién enviar el recordatorio" });
     }
-    const empresas = await prisma.empresa.findMany({
-      where: { id: { in: empresaIds } },
-      select: {
-        id: true,
-        nombre: true,
-        planSuscripcion: true,
-        fechaVencimiento: true,
-        usuarios: { where: { rol: "ADMIN", activo: true }, select: { nombre: true, email: true } },
-      },
-    });
+    const empresas = await prisma.empresa.findMany({ where: { id: { in: empresaIds } }, select: { id: true, nombre: true, fechaVencimiento: true } });
     const enviados: string[] = [];
     const fallidos: { nombre: string; motivo: string }[] = [];
+    // Mismo correo de la cobranza automática: con el valor y el link directo de Wompi.
     for (const e of empresas) {
-      if (e.usuarios.length === 0) {
-        fallidos.push({ nombre: e.nombre, motivo: "No tiene administrador activo" });
-        continue;
+      try {
+        const r = await enviarRecordatorio(e.id);
+        if (r.motivo) fallidos.push({ nombre: e.nombre, motivo: r.motivo });
+        enviados.push(...r.enviados);
+      } catch (err) {
+        fallidos.push({ nombre: e.nombre, motivo: err instanceof Error ? err.message : "Error enviando" });
       }
-      const dias = diasRestantes(e.fechaVencimiento);
-      const fecha = e.fechaVencimiento?.toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Bogota" });
-      const frase =
-        dias === null
-          ? "Queremos recordarte que puedes renovar tu plan de CENTRALA en cualquier momento."
-          : dias <= 0
-            ? `Tu plan de CENTRALA venció el <strong>${fecha}</strong>. Tu cuenta quedó en modo solo consulta: puedes ver tu información, pero para seguir vendiendo debes renovar.`
-            : `Tu plan de CENTRALA vence el <strong>${fecha}</strong> (${dias === 1 ? "mañana" : `en ${dias} días`}). Renueva a tiempo para no interrumpir tus ventas; los días que te quedan se suman al nuevo periodo.`;
-      for (const u of e.usuarios) {
-        const html = `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;background:#f8fafc;padding:24px;color:#0f172a">
-<div style="max-width:520px;margin:auto;background:#fff;border-radius:12px;padding:28px;border:1px solid #e2e8f0">
-<img src="${URL_PLATAFORMA}/email/centrala-logo.png" alt="CENTRALA" style="height:36px;margin-bottom:16px">
-<h2 style="margin:0 0 12px">Hola ${escapar(u.nombre)},</h2>
-<p style="line-height:1.6">${frase}</p>
-<p style="line-height:1.6">Negocio: <strong>${escapar(e.nombre)}</strong><br>Plan actual: ${NOMBRE_PLAN[e.planSuscripcion] ?? e.planSuscripcion}</p>
-<p style="text-align:center;margin:28px 0"><a href="${URL_PLATAFORMA}/#/suscripcion" style="background:#2563eb;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Renovar mi plan</a></p>
-<p style="font-size:13px;color:#64748b">Si ya pagaste, ignora este mensaje. ¿Dudas? Responde este correo.</p>
-</div></body></html>`;
-        try {
-          await enviarCorreo(u.email, dias !== null && dias <= 0 ? "Tu plan de CENTRALA venció" : "Tu plan de CENTRALA está por vencer", html);
-          enviados.push(`${e.nombre} (${u.email})`);
-        } catch (err) {
-          fallidos.push({ nombre: `${e.nombre} (${u.email})`, motivo: err instanceof Error ? err.message : "Error enviando" });
-        }
-      }
-      await auditar(request, "RECORDATORIO_RENOVACION", e.id, { dias });
+      await auditar(request, "RECORDATORIO_RENOVACION", e.id, { dias: diasRestantes(e.fechaVencimiento) });
     }
     return { enviados, fallidos };
   });

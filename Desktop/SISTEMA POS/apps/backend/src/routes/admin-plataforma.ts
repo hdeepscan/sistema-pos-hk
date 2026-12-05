@@ -1,3 +1,4 @@
+import { leerDiasGracia, olvidarDiasGracia } from "../lib/cobranza.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { MIME_PERMITIDOS, enlaceSeguro, videoExterno } from "../lib/anuncios.js";
 import { prisma } from "../lib/prisma.js";
@@ -584,12 +585,20 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
   const leerAjustes = async () => ({
     recordatoriosAuto: (await leerAjuste("recordatorios_auto")) !== "off",
     correoAvisos: (await leerAjuste("correo_avisos")) || CORREO_DUENO,
+    diasGracia: await leerDiasGracia(),
   });
 
   app.get("/ajustes", guardias, leerAjustes);
 
   app.put("/ajustes", guardias, async (request, reply) => {
-    const b = (request.body ?? {}) as { recordatoriosAuto?: boolean; correoAvisos?: string };
+    const b = (request.body ?? {}) as { recordatoriosAuto?: boolean; correoAvisos?: string; diasGracia?: number };
+    if (b.diasGracia !== undefined) {
+      const d = Number(b.diasGracia);
+      if (!Number.isInteger(d) || d < 0 || d > 15) return reply.code(400).send({ error: "Los días de gracia van de 0 a 15" });
+      await guardarAjuste("dias_gracia", String(d));
+      olvidarDiasGracia();
+      await auditar(request, "CAMBIAR_DIAS_GRACIA", "plataforma", { dias: d });
+    }
     if (b.recordatoriosAuto !== undefined) await guardarAjuste("recordatorios_auto", b.recordatoriosAuto ? "on" : "off");
     if (b.correoAvisos !== undefined) {
       const correo = String(b.correoAvisos).trim().toLowerCase();

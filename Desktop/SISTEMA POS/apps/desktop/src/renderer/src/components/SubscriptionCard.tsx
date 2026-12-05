@@ -94,7 +94,7 @@ export function SubscriptionCard({ fechaVencimiento, planSuscripcion, onRenewCli
         </div>
         <div style={{ fontSize: "12px", opacity: 0.7, marginTop: "2px" }}>
           {isExpired
-            ? "Tu acceso ha expirado"
+            ? "Renueva para seguir vendiendo"
             : `Vence en ${timeLeft.days}d y ${timeLeft.hours}h`}
         </div>
       </div>

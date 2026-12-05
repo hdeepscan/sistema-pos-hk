@@ -51,6 +51,14 @@ api.interceptors.response.use(
       }
     }
 
+    // Plan vencido y sin días de gracia: el servidor no deja vender ni cambiar nada.
+    if (error.response?.status === 402 && error.response.data?.codigo === "SUSCRIPCION_VENCIDA") {
+      void import("./cobro").then(({ useCobroStore }) => useCobroStore.getState().cargar());
+      void import("./notificationService").then(({ notif }) =>
+        notif.error("Tu cuenta está en solo lectura porque el plan venció. Renueva para volver a vender.", 6000)
+      );
+    }
+
     // Debug logging for specific endpoints
     if (error.response?.status === 401 && error.config?.url?.includes("admin")) {
       console.error(`❌ 401 en endpoint admin`);

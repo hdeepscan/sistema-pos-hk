@@ -45,6 +45,7 @@ import { adminSuscripcionesRoutes } from "./routes/admin-suscripciones.js";
 import { adminPlataformaRoutes } from "./routes/admin-plataforma.js";
 import { soporteRoutes } from "./routes/soporte.js";
 import { plataformaPublicaRoutes } from "./routes/plataforma-publica.js";
+import { cobranzaRoutes } from "./routes/cobranza.js";
 import { registrarErrorPlataforma } from "./lib/plataforma.js";
 import { iniciarRecordatorios } from "./lib/recordatorios.js";
 import { aplicarPreciosNuevos } from "./lib/precios-planes.js";
@@ -121,6 +122,7 @@ await app.register(adminSuscripcionesRoutes, { prefix: "/admin" });
 await app.register(adminPlataformaRoutes, { prefix: "/admin" });
 await app.register(soporteRoutes);
 await app.register(plataformaPublicaRoutes);
+await app.register(cobranzaRoutes);
 
 app.get("/health", async () => ({ ok: true }));
 

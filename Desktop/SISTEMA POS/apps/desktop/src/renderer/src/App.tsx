@@ -7,7 +7,6 @@ import { electronAPI } from "./lib/electron-api";
 import { ErrorBoundary } from "./lib/ErrorBoundary";
 import { isMobileDevice, getMobilePreference, setMobilePreference } from "./lib/mobile-detect";
 import { notif } from "./lib/notificationService";
-import { LicenseBlockOverlay } from "./components/LicenseBlockOverlay";
 import { ProtectedAdminRoute } from "./components/ProtectedAdminRoute";
 import Login from "./screens/Login";
 import CentralaAdmin from "./screens/CentralaAdmin";
@@ -282,8 +281,6 @@ export default function App() {
       {/* Avisos al dueño de la plataforma (soporte, errores) en cualquier pantalla */}
       {usuario?.esSuperAdmin && <AvisosDueno />}
 
-      {/* Bloqueo de licencia vencida - Capa superior */}
-      <LicenseBlockOverlay />
 
       {/* UI normal del sistema */}
       <Layout isMobile={isMobile} setIsMobile={toggleMobilePreference}>
