@@ -61,9 +61,8 @@ export async function enSoloLectura(fechaVencimiento: Date | null, plan: string)
 // ---------- Link de pago firmado ----------
 
 function secreto() {
-  const s = process.env.JWT_SECRET;
-  if (!s) throw new Error("JWT_SECRET no configurado");
-  return `cobro:${s}`;
+  // Misma llave que firma las sesiones (con el mismo respaldo), para que nunca falle el envío.
+  return `cobro:${process.env.JWT_SECRET || process.env.ENCRYPTION_KEY || "dev-secret-change-me"}`;
 }
 // Corto a propósito (las rutas aceptan hasta 100 caracteres): negocio.vence(base36).firma
 const firma = (datos: string) => createHmac("sha256", secreto()).update(datos).digest().subarray(0, 16).toString("base64url");
@@ -74,6 +73,14 @@ export function crearTokenPago(empresaId: string, diasValidez = 20): string {
 }
 
 export function leerTokenPago(token: string): string | null {
+  try {
+    return leerTokenPagoSeguro(token);
+  } catch {
+    return null;
+  }
+}
+
+function leerTokenPagoSeguro(token: string): string | null {
   const partes = String(token).split(".");
   if (partes.length !== 3 || token.length > 100) return null;
   const [empresaId, vence, f] = partes;
