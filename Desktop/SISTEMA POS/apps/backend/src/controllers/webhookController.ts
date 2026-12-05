@@ -7,6 +7,7 @@ import { validarCorreoNuevo } from "../lib/correos.js";
 import { calcularNuevoVencimiento } from "../lib/suscripcion.js";
 import { facturarCobroEnSegundoPlano } from "../lib/facturacion-centrala.js";
 import { registrarUsoCupon } from "../lib/cupones.js";
+import { esPagoExterno, procesarPagoExterno } from "../lib/pagos-web.js";
 
 
 /**
@@ -40,6 +41,12 @@ async function procesarPagoAprobado(transaccion: any) {
 
   const pago = await prisma.pago.findUnique({ where: { referenciaPago: reference } });
   if (!pago) {
+    // Pago hecho fuera de CENTRALA (botón o link de pago de la página web).
+    if (esPagoExterno(reference)) {
+      const r = await procesarPagoExterno(transaccion);
+      console.log(`🌐 Pago desde la web ${reference}: ${r.accion} (${r.detalle})`);
+      return;
+    }
     console.warn(`⚠️ Pago no encontrado: ${reference}`);
     return;
   }
