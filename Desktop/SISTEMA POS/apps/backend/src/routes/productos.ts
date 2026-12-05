@@ -25,6 +25,7 @@ import {
   obtenerOpcionesShopifyProducto,
 } from "../lib/shopify.js";
 import { registrarAuditoria } from "../lib/auditoria.js";
+import { buscarSugerencia } from "../lib/catalogo-codigos.js";
 import { escribirPrecioMayoristaEnShopify } from "../lib/shopify-precio-mayorista.js";
 import { mensajeDeValidacion } from "../lib/errores.js";
 import {
@@ -196,6 +197,25 @@ export async function productosRoutes(app: FastifyInstance) {
       inventario?: { cantidad: number }[];
     };
     return { ...resto, stockSucursal: sucursalId ? inventario?.[0]?.cantidad ?? 0 : undefined };
+  });
+
+  // "Escanear y cargar": dice si el código ya es de un producto del negocio (con su stock)
+  // y, si no, sugiere el nombre buscando el código en el catálogo público de productos.
+  app.get("/productos/codigo-info", async (request, reply) => {
+    const { empresaId } = request.user;
+    const codigo = String((request.query as { codigo?: string }).codigo ?? "").trim();
+    if (!codigo || codigo.length > 64) return reply.code(400).send({ error: "Código de barras inválido" });
+    const producto = await prisma.producto.findFirst({
+      where: { empresaId, OR: [{ codigoBarras: codigo }, { sku: codigo }] },
+      orderBy: { activo: "desc" },
+      select: {
+        id: true, sku: true, nombre: true, precio: true, costo: true, categoria: true, marca: true,
+        codigoBarras: true, imagenUrl: true, activo: true, varianteTitulo: true,
+        inventario: { select: { sucursalId: true, cantidad: true } },
+      },
+    });
+    if (producto) return { producto, sugerencia: null };
+    return { producto: null, sugerencia: await buscarSugerencia(codigo) };
   });
 
   app.get("/productos/:id", async (request, reply) => {

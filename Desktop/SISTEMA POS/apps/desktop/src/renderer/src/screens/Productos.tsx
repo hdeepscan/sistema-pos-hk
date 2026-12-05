@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSesionStore } from "../lib/store";
 import { leerArchivoComoDataUrl } from "../lib/files";
@@ -127,6 +127,7 @@ function Miniatura({ url, size = 40 }: { url: string | null; size?: number }) {
 }
 
 export default function Productos() {
+  const navigate = useNavigate();
   const [productos, setProductos] = useState<Producto[]>([]);
   const location = useLocation();
   // Se puede abrir ya filtrado: /productos?buscar=Body%20Morela (desde la pantalla de Shopify).
@@ -212,6 +213,9 @@ export default function Productos() {
         </div>
         <div className="toolbar">
           <BotonesExportar nombreArchivo="productos" titulo="Productos" columnas={COLUMNAS_PRODUCTOS} filas={productos} />
+          <button onClick={() => navigate("/escanear")} type="button" className="secondary">
+            Escanear y cargar
+          </button>
           <button onClick={() => setModalImportarAbierto(true)} type="button" className="secondary">
             <IconoMas /> Importar CSV
           </button>

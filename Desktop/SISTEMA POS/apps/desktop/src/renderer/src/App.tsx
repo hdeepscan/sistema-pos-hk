@@ -21,6 +21,7 @@ import Pos from "./screens/Pos";
 import PosMobile from "./screens/PosMobile";
 import Ventas from "./screens/Ventas";
 import Productos from "./screens/Productos";
+import EscanearCargar from "./screens/EscanearCargar";
 import Colecciones from "./screens/Colecciones";
 import Clientes from "./screens/Clientes";
 import Creditos from "./screens/Creditos";
@@ -300,6 +301,7 @@ export default function App() {
           <Route path="/pos" element={isMobile ? <PosMobile onToggleMobile={toggleMobilePreference} /> : <Pos />} />
           <Route path="/ventas" element={<Ventas />} />
           <Route path="/productos" element={<Productos />} />
+          <Route path="/escanear" element={<EscanearCargar />} />
           <Route path="/colecciones" element={<Colecciones />} />
           <Route path="/clientes" element={<Clientes />} />
           <Route path="/creditos" element={<Creditos />} />

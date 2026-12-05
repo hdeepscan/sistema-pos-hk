@@ -49,6 +49,7 @@ import {
   Briefcase,
   ChevronDown,
   Users as UsersIcon,
+  ScanBarcode,
 } from "lucide-react";
 
 const INTERVALO_CREDITOS_MS = 5 * 60 * 1000;
@@ -372,6 +373,10 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
             <NavLink to="/productos" data-module="productos" className="flex items-center gap-3">
               <Package size={20} className="flex-shrink-0" />
               <span>Productos</span>
+            </NavLink>
+            <NavLink to="/escanear" data-module="escanear" className="flex items-center gap-3">
+              <ScanBarcode size={20} className="flex-shrink-0" />
+              <span>Escanear y cargar</span>
             </NavLink>
             <NavLink to="/colecciones" data-module="colecciones" className="flex items-center gap-3">
               <Layers size={20} className="flex-shrink-0" />
