@@ -130,7 +130,14 @@ async function pedirToken(c: CredencialesTFactura): Promise<string> {
     const token = typeof data === "string" ? data : data?.Token ?? data?.token;
     if (token) return String(token);
   }
-  throw new ErrorTFactura(`TFactura no aceptó el usuario, la contraseña o el identificador: ${mensajesDeError(r)}`, false);
+  const detalle = mensajesDeError(r);
+  if (/DecryptCBC|data to decrypt|Padding|Base-64/i.test(detalle)) {
+    throw new ErrorTFactura(
+      "TFactura no pudo leer las claves: alguna quedó en la casilla equivocada o se copió incompleta. Cópialas otra vez desde TFactura (Aplicaciones → API), cada una en su casilla: Identificador de usuario, Usuario, Contraseña y Clave pública.",
+      false
+    );
+  }
+  throw new ErrorTFactura(`TFactura no aceptó el usuario, la contraseña o el identificador: ${detalle}`, false);
 }
 
 async function token(clave: string, c: CredencialesTFactura, renovar = false): Promise<string> {

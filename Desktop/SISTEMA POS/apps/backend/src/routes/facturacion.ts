@@ -27,11 +27,14 @@ import {
 
 // Conexión de una empresa con TFactura (solo el dueño de CENTRALA). Si la aplicación "CENTRALA"
 // de TFactura está configurada en Railway (TFACTURA_APP_*), basta el identificador de la empresa.
+// Las claves de TFactura no llevan espacios: se quitan los que se cuelan al copiar y pegar
+// (espacios, saltos de línea o caracteres invisibles), que hacen que TFactura las rechace.
+const sinEspacios = (v: string) => v.replace(/[\s\u200B-\u200D\uFEFF]+/g, "");
 const ConfigSchema = z.object({
-  usuario: z.string().trim().max(200).optional().default(""),
-  password: z.string().max(200).optional().default(""),
-  identificador: z.string().trim().min(1, "Falta el identificador de usuario").max(500),
-  clavePublica: z.string().trim().max(500).optional().default(""),
+  usuario: z.string().max(200).transform(sinEspacios).optional().default(""),
+  password: z.string().max(200).transform((v) => v.replace(/^[\s\u200B-\u200D\uFEFF]+|[\s\u200B-\u200D\uFEFF]+$/g, "")).optional().default(""),
+  identificador: z.string().max(500).transform(sinEspacios).pipe(z.string().min(1, "Falta el identificador de usuario")),
+  clavePublica: z.string().max(500).transform(sinEspacios).optional().default(""),
   preciosIncluyenIva: z.boolean().optional(),
 });
 
