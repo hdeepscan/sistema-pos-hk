@@ -135,44 +135,45 @@ export default function App() {
       if (socket) {
         // Eventos de ventas
         socket.on("venta:creada", (data: any) => {
+          // En el punto de venta ya se ve "¡Venta exitosa!": no se repite el aviso.
+          if (/#\/(pos|caja)\b/.test(window.location.hash)) return;
           notif.exito(
-            `📊 Nueva venta: ${data.consecutivo || "Venta"} - $${(data.total || 0).toLocaleString("es-CO")}`
+            "Nueva venta",
+            undefined,
+            `${data.consecutivo ? `No. ${data.consecutivo} · ` : ""}$${(data.total || 0).toLocaleString("es-CO")}`
           );
         });
 
         // Eventos de productos
         socket.on("producto:creado", (data: any) => {
-          notif.info(`✨ Nuevo producto: ${data.nombre || "Producto"}`);
+          notif.info("Producto creado", undefined, data.nombre || undefined);
         });
 
         socket.on("producto:editado", (data: any) => {
-          notif.info(`📝 Producto actualizado: ${data.nombre || "Producto"}`);
+          notif.info("Producto actualizado", undefined, data.nombre || undefined);
         });
 
         // Eventos de stock bajo
         socket.on("stock:bajo", (data: any) => {
-          notif.warning(
-            `⚠️ Stock bajo: ${data.nombre || "Producto"} (${data.stock || 0} disponibles)`
-          );
+          notif.warning("Stock bajo", 8000, `${data.nombre || "Producto"} · quedan ${data.stock || 0}`);
         });
 
         // Eventos de caja
         socket.on("caja:abierta", () => {
-          notif.info("🏦 Caja abierta");
+          notif.info("Caja abierta");
         });
 
         socket.on("caja:cerrada", (data: any) => {
-          notif.exito(`🏦 Caja cerrada - Total: $${(data.total || 0).toLocaleString("es-CO")}`);
+          notif.exito("Caja cerrada", undefined, `Total: $${(data.total || 0).toLocaleString("es-CO")}`);
         });
 
         // Eventos de sincronización
-        socket.on("inventario:actualizado", () => {
-          notif.info("🔄 Inventario actualizado");
-        });
+        // Cambios de inventario: las pantallas se actualizan solas, sin aviso (salía uno por cada venta).
+        socket.on("inventario:actualizado", () => {});
 
         // Errores
         socket.on("error", (data: any) => {
-          notif.error(`Error: ${data.mensaje || "Error desconocido"}`);
+          notif.error("Algo salió mal", 8000, data.mensaje || "Intenta de nuevo en un momento.");
         });
 
         return () => {

@@ -265,3 +265,113 @@ button.pos-cobrar {
   tr.pos-fila, tr.pos-destello-0 > td, tr.pos-destello-1 > td, .pos-total-valor,
   .venta-exitosa .check-circle::before, .venta-exitosa .check-circle::after { animation: none; }
 }
+
+/* ---------- Avisos flotantes (toasts) ---------- */
+@keyframes toastEntra {
+  from { opacity: 0; transform: translateX(28px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes toastTiempo { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.toasts {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+.toast {
+  --toast-color: #1f5bff;
+  --toast-suave: #eaf1ff;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 12px 16px 14px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -18px rgba(8, 20, 51, 0.45), 0 0 0 1px rgba(8, 20, 51, 0.06);
+  pointer-events: auto;
+  animation: toastEntra 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.toast-sale { opacity: 0; transform: translateX(24px); }
+.toast-success { --toast-color: #16a34a; --toast-suave: #e8f9ef; }
+.toast-error { --toast-color: #dc2626; --toast-suave: #fdecec; }
+.toast-warning { --toast-color: #ea580c; --toast-suave: #fff3e8; }
+.toast-icono {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--toast-color);
+  background: var(--toast-suave);
+}
+.toast-texto { flex: 1; min-width: 0; padding-top: 1px; }
+.toast-titulo {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #081433;
+  overflow-wrap: anywhere;
+}
+.toast-veces {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--toast-color);
+  background: var(--toast-suave);
+}
+.toast-detalle { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: #5b6b85; overflow-wrap: anywhere; }
+.toasts .toast-cerrar {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 9px;
+  background: transparent !important;
+  color: #8a97ad;
+  box-shadow: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: none !important;
+}
+.toasts .toast-cerrar:hover { background: #f1f4fa !important; color: #081433; }
+.toasts .toast-cerrar::after { display: none; }
+.toast-tiempo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--toast-color);
+  opacity: 0.55;
+  transform-origin: left;
+  animation: toastTiempo linear forwards;
+}
+@media (max-width: 640px) {
+  .toasts { top: calc(64px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; width: auto; max-width: none; }
+  @keyframes toastEntraMovil { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+  .toast { animation-name: toastEntraMovil; }
+  .toast-sale { transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}

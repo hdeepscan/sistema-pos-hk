@@ -1,129 +1,80 @@
-import { useNotificacionStore } from "../lib/notificationService";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, XCircle, AlertTriangle, Info, X } from "lucide-react";
+import { useNotificacionStore, type Notificacion } from "../lib/notificationService";
 
-export function ToastContainer() {
-  const { notificaciones, remover } = useNotificacionStore();
+// Avisos flotantes de CENTRALA: tarjeta blanca con ícono de color, título y detalle,
+// barra que muestra el tiempo que queda (se pausa con el mouse encima) y salida suave.
 
-  const getColores = (tipo: string) => {
-    switch (tipo) {
-      case "success":
-        return {
-          bg: "#10b981",
-          bgLight: "rgba(16, 185, 129, 0.1)",
-          border: "#059669",
-          icon: "✓",
-        };
-      case "error":
-        return {
-          bg: "#ef4444",
-          bgLight: "rgba(239, 68, 68, 0.1)",
-          border: "#dc2626",
-          icon: "✕",
-        };
-      case "warning":
-        return {
-          bg: "#f59e0b",
-          bgLight: "rgba(245, 158, 11, 0.1)",
-          border: "#d97706",
-          icon: "⚠",
-        };
-      default:
-        return {
-          bg: "#3b82f6",
-          bgLight: "rgba(59, 130, 246, 0.1)",
-          border: "#2563eb",
-          icon: "ℹ",
-        };
-    }
+const ICONO = { success: CheckCircle2, error: XCircle, warning: AlertTriangle, info: Info } as const;
+
+function Toast({ n, onCerrar }: { n: Notificacion; onCerrar: () => void }) {
+  const [saliendo, setSaliendo] = useState(false);
+  const [pausado, setPausado] = useState(false);
+  const restante = useRef(n.duracion ?? 5000);
+  const inicio = useRef(Date.now());
+  const Icono = ICONO[n.tipo] ?? Info;
+  const duracion = n.duracion ?? 5000;
+
+  const cerrar = () => {
+    if (saliendo) return;
+    setSaliendo(true);
+    setTimeout(onCerrar, 220);
   };
+
+  // Si vuelve a llegar el mismo aviso, el tiempo arranca de nuevo.
+  useEffect(() => {
+    restante.current = duracion;
+  }, [n.veces, duracion]);
+
+  useEffect(() => {
+    if (!duracion || pausado || saliendo) return;
+    inicio.current = Date.now();
+    const t = setTimeout(cerrar, restante.current);
+    return () => {
+      clearTimeout(t);
+      restante.current -= Date.now() - inicio.current;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pausado, saliendo, n.veces]);
 
   return (
     <div
-      style={{
-        position: "fixed",
-        top: 16,
-        right: 16,
-        zIndex: 2000,
-        display: "flex",
-        flexDirection: "column",
-        gap: "12px",
-        maxWidth: "360px",
-      }}
+      className={`toast toast-${n.tipo} ${saliendo ? "toast-sale" : ""}`}
+      role={n.tipo === "error" ? "alert" : "status"}
+      onMouseEnter={() => setPausado(true)}
+      onMouseLeave={() => setPausado(false)}
     >
-      {notificaciones.map((notif) => {
-        const colores = getColores(notif.tipo);
-        return (
-          <div
-            key={notif.id}
-            style={{
-              display: "flex",
-              alignItems: "start",
-              gap: "12px",
-              padding: "14px 16px",
-              background: colores.bgLight,
-              border: `2px solid ${colores.border}`,
-              borderRadius: "8px",
-              boxShadow: "0 4px 12px rgba(0, 0, 0, 0.1)",
-              animation: "slideInRight 0.3s ease-out",
-            }}
-          >
-            {/* Ícono */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "32px",
-                height: "32px",
-                borderRadius: "50%",
-                background: colores.bg,
-                color: "#fff",
-                fontSize: "16px",
-                fontWeight: "bold",
-                flexShrink: 0,
-              }}
-            >
-              {colores.icon}
-            </div>
+      <div className="toast-icono">
+        <Icono size={20} strokeWidth={2.3} />
+      </div>
+      <div className="toast-texto">
+        <p className="toast-titulo">
+          {n.mensaje}
+          {n.veces > 1 && <span className="toast-veces">×{n.veces}</span>}
+        </p>
+        {n.detalle && <p className="toast-detalle">{n.detalle}</p>}
+      </div>
+      <button type="button" className="toast-cerrar" onClick={cerrar} aria-label="Cerrar aviso">
+        <X size={16} />
+      </button>
+      {duracion > 0 && (
+        <span
+          key={n.veces}
+          className="toast-tiempo"
+          style={{ animationDuration: `${duracion}ms`, animationPlayState: pausado ? "paused" : "running" }}
+        />
+      )}
+    </div>
+  );
+}
 
-            {/* Contenido */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: "14px",
-                  fontWeight: "600",
-                  color: "var(--text)",
-                  wordBreak: "break-word",
-                }}
-              >
-                {notif.mensaje}
-              </p>
-            </div>
-
-            {/* Botón Cerrar */}
-            <button
-              onClick={() => remover(notif.id)}
-              style={{
-                background: "none",
-                border: "none",
-                color: "var(--text-muted)",
-                cursor: "pointer",
-                padding: "0",
-                fontSize: "18px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "24px",
-                height: "24px",
-                flexShrink: 0,
-              }}
-              title="Cerrar"
-            >
-              ✕
-            </button>
-          </div>
-        );
-      })}
+export function ToastContainer() {
+  const { notificaciones, remover } = useNotificacionStore();
+  return (
+    <div className="toasts" aria-live="polite">
+      {notificaciones.map((n) => (
+        <Toast key={n.id} n={n} onCerrar={() => remover(n.id)} />
+      ))}
     </div>
   );
 }
