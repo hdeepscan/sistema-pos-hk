@@ -8,11 +8,14 @@ import "./styles/components.css";
 import "./styles/mobile.css";
 // Identidad de la web (www.centrala.com.co): va de último para unificar todo.
 import "./styles/tema-web.css";
+import "./styles/cursor-pro.css";
 import { registrarPWA } from "./lib/pwa";
+import { activarCursorPro } from "./lib/cursor-pro";
 import { cargarClarity } from "./lib/clarity";
 
 registrarPWA();
 cargarClarity();
+activarCursorPro();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
