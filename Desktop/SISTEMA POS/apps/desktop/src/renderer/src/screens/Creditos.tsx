@@ -6,6 +6,8 @@ import type { ColumnaExport } from "../lib/export";
 import { mensajeError } from "../lib/errores";
 import CreditosManuales from "./CreditosManuales";
 import { DetalleCreditoModal } from "../components/DetalleCreditoModal";
+import { confirmar, pedirTexto } from "../lib/dialogo";
+import { Esqueleto } from "../components/Estados";
 
 interface Credito {
   ventaId: string;
@@ -131,7 +133,7 @@ function CreditosVentas() {
   }, [creditos, busqueda]);
 
   async function noVolvioAAbonar(c: Credito) {
-    const nota = window.prompt(
+    const nota = await pedirTexto(
       `Marcar el crédito #${c.consecutivo} de ${c.clienteNombre} como abandonado (no volvió a abonar).\n` +
         `Saldo pendiente: $${c.pendiente.toLocaleString("es-CO")}. La deuda se conserva y puedes reactivarlo después.\n\n` +
         `Nota opcional (por ejemplo, el motivo):`,
@@ -151,7 +153,7 @@ function CreditosVentas() {
   }
 
   async function reactivar(c: Credito) {
-    if (!window.confirm(`¿Reactivar el crédito #${c.consecutivo} de ${c.clienteNombre}? Volverá a la lista de activos.`)) return;
+    if (!(await confirmar(`¿Reactivar el crédito #${c.consecutivo} de ${c.clienteNombre}? Volverá a la lista de activos.`))) return;
     setProcesando(c.ventaId);
     setErrorAccion(null);
     try {
@@ -238,7 +240,7 @@ function CreditosVentas() {
 
       <div className="card">
         {cargando ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : creditosFiltrados.length === 0 ? (
           <p className="empty-state">{busqueda.trim() ? "Ningún crédito coincide con la búsqueda" : "No hay creditos en este filtro"}</p>
         ) : (

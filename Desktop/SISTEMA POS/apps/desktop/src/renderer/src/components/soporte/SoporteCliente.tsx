@@ -5,6 +5,7 @@ import { useEventoSocket } from "../../lib/socket";
 import { activarPush, pushActivo, pushDisponible } from "../../lib/push";
 import { mensajeError } from "../../lib/errores";
 import { sonarMensaje } from "../../lib/mensajes-avisos";
+import { Esqueleto } from "../Estados";
 
 // Chat de soporte con CENTRALA para los clientes: botón con contador en la barra lateral y un
 // panel para escribir. Las respuestas llegan en vivo y, si se activan, como notificación push.
@@ -125,7 +126,7 @@ function PanelSoporte({ onCerrar }: { onCerrar: () => void }) {
 
         <div className="soporte-mensajes">
           {mensajes === null ? (
-            <p className="soporte-vacio">Cargando…</p>
+            <Esqueleto filas={3} />
           ) : mensajes.length === 0 ? (
             <p className="soporte-vacio">
               ¡Hola! 👋 ¿En qué te ayudamos? Cuéntanos qué necesitas y te respondemos lo antes posible.

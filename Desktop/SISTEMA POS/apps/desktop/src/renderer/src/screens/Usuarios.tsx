@@ -4,6 +4,7 @@ import { useSesionStore } from "../lib/store";
 import { PERMISOS, ETIQUETAS_PERMISOS, PERMISOS_POR_ROL } from "@sistema-pos/shared";
 import type { Permiso, RolUsuario } from "@sistema-pos/shared";
 import { mensajeError } from "../lib/errores";
+import { Esqueleto } from "../components/Estados";
 
 interface Usuario {
   id: string;
@@ -86,7 +87,7 @@ export default function Usuarios() {
 
       <div className="card" style={{ marginBottom: 16 }}>
         {cargando ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : (
           <table>
             <thead>

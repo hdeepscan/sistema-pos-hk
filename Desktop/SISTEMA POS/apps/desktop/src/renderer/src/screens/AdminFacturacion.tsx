@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { mensajeError } from "../lib/errores";
+import { confirmar } from "../lib/dialogo";
 
 // Panel del dueño de CENTRALA: solicitudes de facturación electrónica de todas las empresas,
 // conexión de cada una con TFactura y facturas de cortesía.
@@ -361,8 +362,8 @@ function DetalleEmpresa({
                   type="button"
                   className="secondary"
                   disabled={!!ocupado}
-                  onClick={() => {
-                    if (!confirm(`¿Desconectar a ${fila.empresa}? Dejará de poder facturar electrónicamente.`)) return;
+                  onClick={async () => {
+                    if (!(await confirmar(`¿Desconectar a ${fila.empresa}? Dejará de poder facturar electrónicamente.`))) return;
                     void hacer("desconectar", async () => {
                       await api.delete(`/facturacion/admin/empresas/${fila.empresaId}/conexion`);
                       return "Empresa desconectada.";

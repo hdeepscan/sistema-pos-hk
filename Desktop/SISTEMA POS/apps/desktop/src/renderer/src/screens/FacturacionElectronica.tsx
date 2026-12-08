@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { usePermiso } from "../lib/store";
 import { mensajeError } from "../lib/errores";
 import { ActivarFacturacion } from "../components/facturacion/ActivarFacturacion";
+import { Esqueleto } from "../components/Estados";
 
 interface Paquete {
   id: string;
@@ -177,7 +178,7 @@ export default function FacturacionElectronica() {
             <h2>Facturación electrónica</h2>
           </div>
         </div>
-        {error ? <p className="error-text">{error}</p> : <p className="empty-state">Cargando...</p>}
+        {error ? <p className="error-text">{error}</p> : <Esqueleto />}
       </div>
     );
   }

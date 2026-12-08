@@ -6,6 +6,8 @@ import { leerArchivoComoDataUrl } from "../lib/files";
 import { construirReciboHtml } from "../../../shared/recibo-html";
 import type { ReciboData } from "../../../shared/api-types";
 import { mensajeError } from "../lib/errores";
+import { confirmar } from "../lib/dialogo";
+import { Esqueleto } from "../components/Estados";
 
 interface PlantillaForm {
   id: string | null;
@@ -236,7 +238,7 @@ export default function PlantillaRecibo() {
       setForm(lista.length > 0 ? desdeApi(lista.find((p) => p.esPredeterminada) ?? lista[0]) : nuevaVacia("Recibo estandar"));
       return;
     }
-    if (!confirm(`¿Eliminar la plantilla "${form.nombre}"?`)) return;
+    if (!(await confirmar(`¿Eliminar la plantilla "${form.nombre}"?`))) return;
     setGuardando(true);
     try {
       await api.delete(`/plantillas-recibo/${form.id}`);
@@ -268,7 +270,7 @@ export default function PlantillaRecibo() {
     },
   });
 
-  if (cargando) return <p className="empty-state">Cargando...</p>;
+  if (cargando) return <Esqueleto />;
   if (errorCarga) return <p className="error-text">{errorCarga}</p>;
 
   return (

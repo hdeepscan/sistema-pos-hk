@@ -7,6 +7,7 @@ import { Pagination } from "../components/Pagination";
 import FichaCliente, { NOMBRE_ESTADO, fecha, pesos, textoDias } from "../components/admin/FichaCliente";
 import { exportarExcel } from "../lib/export";
 import { estilosPanel as styles } from "./admin/estilosPanel";
+import { avisar, confirmar } from "../lib/dialogo";
 
 interface Cliente {
   id: string;
@@ -317,7 +318,7 @@ export default function CentralaAdmin() {
       console.log("✅ HARD DELETE SUCCESS:", data);
 
       // Mostrar alerta de éxito
-      alert(`Empresa "${clienteNombre}" eliminada definitivamente.`);
+      avisar(`Empresa "${clienteNombre}" eliminada definitivamente.`);
 
       // Actualizar estado local filtrando el cliente borrado
       setClientes(clientes.filter((c) => c.id !== clienteId));
@@ -370,7 +371,7 @@ export default function CentralaAdmin() {
         setEnviadoCorreo(false);
         setEmailFormData({ tipoPlantilla: "BIENVENIDA", asunto: "", mensaje: "" });
         setSelectedClientForEmail(null);
-        alert("Correo enviado exitosamente a " + selectedClientForEmail.adminEmail);
+        avisar("Correo enviado exitosamente a " + selectedClientForEmail.adminEmail);
       }, 1500);
     } catch (err: any) {
       console.error("❌ EMAIL SEND FAILED:", err);
@@ -456,19 +457,19 @@ export default function CentralaAdmin() {
   async function enviarRecordatorios() {
     const destino = clientes.filter((c) => c.estado === "por_vencer" || c.estado === "vencida" || (c.estado === "prueba" && (c.dias_restantes ?? 99) <= 3));
     if (destino.length === 0) {
-      alert("No hay clientes por vencer ni vencidos en este momento.");
+      avisar("No hay clientes por vencer ni vencidos en este momento.");
       return;
     }
-    const ok = window.confirm(
+    const ok = (await confirmar(
       `Se enviará un recordatorio de renovación por correo a ${destino.length} cliente(s):\n\n${destino
         .map((c) => `• ${c.nombre} — ${textoDias(c.dias_restantes)}`)
         .join("\n")}\n\n¿Enviar?`
-    );
+    ));
     if (!ok) return;
     setEnviandoRecordatorios(true);
     try {
       const { data } = await api.post("/admin/recordatorios", { empresaIds: destino.map((c) => c.id) });
-      alert(
+      avisar(
         `Recordatorios enviados: ${data.enviados.length}` +
           (data.fallidos.length ? `\n\nNo enviados:\n${data.fallidos.map((f: any) => `• ${f.nombre}: ${f.motivo}`).join("\n")}` : "")
       );
@@ -724,10 +725,10 @@ export default function CentralaAdmin() {
 
                               <div
                                 className="action-menu-item danger"
-                                onClick={() => {
-                                  const confirmed = window.confirm(
+                                onClick={async () => {
+                                  const confirmed = (await confirmar(
                                     `¿Estás seguro de eliminar esta empresa y todos sus usuarios?\n\nEmpresa: ${cliente.nombre}\nEsta acción no se puede deshacer.`
-                                  );
+                                  ));
                                   if (confirmed) {
                                     handleHardDelete(cliente.id, cliente.nombre);
                                   }
@@ -804,8 +805,8 @@ export default function CentralaAdmin() {
                 setShowBlockModal(true);
               }
             }}
-            onResetPassword={() => {
-              if (window.confirm("Se generará una contraseña temporal para el administrador de este negocio. ¿Continuar?")) {
+            onResetPassword={async () => {
+              if ((await confirmar("Se generará una contraseña temporal para el administrador de este negocio. ¿Continuar?"))) {
                 handleResetPassword(fichaId);
               }
             }}

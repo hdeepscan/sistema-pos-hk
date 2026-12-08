@@ -36,21 +36,6 @@
   50% { transform: translateY(-4px); }
 }
 
-/* ===== SUBTLE SHINE ANIMATION ===== */
-@keyframes subtleShine {
-  0% {
-    background: linear-gradient(90deg, #FFFFFF 0%, #F9FAFB 50%, #FFFFFF 100%);
-    background-position: -200% center;
-  }
-  50% {
-    background: linear-gradient(90deg, #FFFFFF 0%, #F8F9FA 50%, #FFFFFF 100%);
-    background-position: 200% center;
-  }
-  100% {
-    background: linear-gradient(90deg, #FFFFFF 0%, #F9FAFB 50%, #FFFFFF 100%);
-    background-position: -200% center;
-  }
-}
 
 @keyframes floatOrb {
   0%, 100% {
@@ -66,7 +51,6 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
   background: #FFFFFF;
   background-size: 200% 100%;
-  animation: subtleShine 8s ease-in-out infinite;
   color: var(--text);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
@@ -96,7 +80,6 @@ h1, h2, h3, h4 {
   inset: 0;
   background: #FFFFFF;
   background-size: 200% 100%;
-  animation: subtleShine 8s ease-in-out infinite;
   pointer-events: none;
   z-index: -1;
 }

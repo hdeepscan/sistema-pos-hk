@@ -4,6 +4,7 @@ import { BotonesExportar } from "../lib/BotonesExportar";
 import type { ColumnaExport } from "../lib/export";
 import { mensajeError } from "../lib/errores";
 import { Pagination } from "../components/Pagination";
+import { Esqueleto } from "../components/Estados";
 
 interface EntradaAuditoria {
   id: string;
@@ -164,7 +165,7 @@ export default function Auditoria() {
         renderTable={(pageItems) =>
           cargando ? (
             <div className="card">
-              <p className="empty-state">Cargando...</p>
+              <Esqueleto />
             </div>
           ) : error ? (
             <div className="card">

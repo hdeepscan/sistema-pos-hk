@@ -5,6 +5,7 @@ import { BotonesExportar } from "../lib/BotonesExportar";
 import type { ColumnaExport } from "../lib/export";
 import { mensajeError } from "../lib/errores";
 import { DetalleCreditoModal } from "../components/DetalleCreditoModal";
+import { Esqueleto, Vacio } from "../components/Estados";
 
 interface Cliente {
   id: string;
@@ -64,6 +65,7 @@ const COLUMNAS_CLIENTES: ColumnaExport<Cliente>[] = [
 export default function Clientes() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [busqueda, setBusqueda] = useState("");
+  const [cargado, setCargado] = useState(false);
   const [mostrarForm, setMostrarForm] = useState(false);
   const [clienteAbono, setClienteAbono] = useState<Cliente | null>(null);
   const [clienteEditar, setClienteEditar] = useState<Cliente | null>(null);
@@ -73,6 +75,7 @@ export default function Clientes() {
   const cargar = useCallback(async () => {
     const { data } = await api.get<Cliente[]>("/clientes", { params: busqueda ? { q: busqueda } : undefined });
     setClientes(data);
+    setCargado(true);
   }, [busqueda]);
 
   async function verCreditosCliente(c: Cliente) {
@@ -121,8 +124,17 @@ export default function Clientes() {
           onChange={(e) => setBusqueda(e.target.value)}
           style={{ width: "100%", marginBottom: 12 }}
         />
-        {clientes.length === 0 ? (
-          <p className="empty-state">No hay clientes registrados</p>
+        {!cargado ? (
+          <Esqueleto filas={6} />
+        ) : clientes.length === 0 && busqueda.trim() ? (
+          <Vacio icono="buscar" titulo="Sin resultados" texto={`Ningún cliente coincide con “${busqueda.trim()}”.`} />
+        ) : clientes.length === 0 ? (
+          <Vacio
+            icono="clientes"
+            titulo="Aún no tienes clientes"
+            texto="Guarda a tus clientes para venderles a crédito, enviarles su factura y ver su historial."
+            acciones={[{ texto: "Nuevo cliente", icono: "nuevo", onClick: () => setMostrarForm(true) }]}
+          />
         ) : (
           <table>
             <thead>

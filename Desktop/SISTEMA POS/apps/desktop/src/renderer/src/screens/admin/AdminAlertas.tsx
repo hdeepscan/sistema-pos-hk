@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { AdminPagina, fechaHora } from "./AdminNav";
+import { confirmar } from "../../lib/dialogo";
+import { Esqueleto } from "../../components/Estados";
 
 // Centro de alertas: lo que está fallando o necesita atención en toda la plataforma.
 
@@ -72,7 +74,7 @@ export default function AdminAlertas() {
             <button
               className="secondary"
               onClick={async () => {
-                if (!window.confirm("¿Marcar como revisados todos los errores del servidor?")) return;
+                if (!(await confirmar("¿Marcar como revisados todos los errores del servidor?"))) return;
                 await api.delete("/admin/alertas/errores");
                 cargar();
               }}
@@ -173,7 +175,7 @@ export default function AdminAlertas() {
       </div>
 
       {alertas === null ? (
-        <p className="ap-vacio">Cargando…</p>
+        <Esqueleto />
       ) : visibles.length === 0 ? (
         <div className="card ap-vacio">✅ Todo en orden: no hay alertas.</div>
       ) : (

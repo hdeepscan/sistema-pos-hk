@@ -10,6 +10,7 @@ import { electronAPI } from "../lib/electron-api";
 import { generarSvgCodigoBarras } from "../lib/barcode";
 import { Pagination } from "../components/Pagination";
 import type { ReciboData } from "../../../shared/api-types";
+import { Esqueleto } from "../components/Estados";
 
 interface VentaItem {
   id: string;
@@ -580,7 +581,7 @@ export default function Ventas() {
         renderTable={(pageItems) =>
           cargando ? (
             <div className="card">
-              <p className="empty-state">Cargando...</p>
+              <Esqueleto />
             </div>
           ) : pageItems.length === 0 && ventasFiltradas.length === 0 ? (
             <div className="card">

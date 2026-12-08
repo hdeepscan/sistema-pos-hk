@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { bufferABase64, base64ABuffer } from "../lib/base64";
 import { mensajeError } from "../lib/errores";
 import { electronAPI } from "../lib/electron-api";
+import { pedirTexto } from "../lib/dialogo";
 
 function formatoTamano(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -62,7 +63,7 @@ export default function Backups() {
   async function restaurarBackup() {
     const archivo = await electronAPI.elegirArchivo([{ name: "Respaldo SQL", extensions: ["sql"] }]);
     if (!archivo) return;
-    const confirmacion = prompt(
+    const confirmacion = await pedirTexto(
       '⚠️ ADVERTENCIA: Esto REEMPLAZA todos los datos actuales por los del respaldo.\nEsta accion NO SE PUEDE DESHACER.\n\nEscribe RESTAURAR para confirmar:'
     );
     if (confirmacion !== "RESTAURAR") return;

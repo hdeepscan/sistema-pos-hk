@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
+import { Esqueleto } from "../Estados";
 
 // Solicitud de activación de la facturación electrónica: el cliente llena los datos legales de su
 // negocio, sube el RUT y autoriza. CENTRALA prepara y conecta la cuenta de TFactura; la habilitación
@@ -71,7 +72,7 @@ export function ActivarFacturacion({ onCerrar, onEnviada }: { onCerrar: () => vo
   if (!s) {
     return (
       <div className="modal-backdrop">
-        <div className="card fe-activar">{error ? <span className="error-text">{error}</span> : "Cargando..."}</div>
+        <div className="card fe-activar">{error ? <span className="error-text">{error}</span> : <Esqueleto filas={3} />}</div>
       </div>
     );
   }

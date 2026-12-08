@@ -19,6 +19,7 @@ import {
   Download,
   ArrowRightLeft,
 } from "lucide-react";
+import { avisar } from "../lib/dialogo";
 
 const styles = `
   .caja-container { min-height: 100vh; background: #FFFFFF; padding: 32px; }
@@ -137,7 +138,7 @@ export default function Caja() {
       saldoInicialOtro: monto(apertura.otro),
     };
     if (Object.values(montos).some((v) => !Number.isFinite(v) || v < 0)) {
-      return alert("Los saldos iniciales deben ser números mayores o iguales a 0");
+      return void avisar("Los saldos iniciales deben ser números mayores o iguales a 0");
     }
     try {
       setLoading(true);
@@ -145,14 +146,14 @@ export default function Caja() {
       setApertura({ efectivo: "", tarjeta: "", transferencia: "", credito: "", otro: "" });
       await cargarEstado();
     } catch (error) {
-      alert("Error al abrir caja");
+      avisar("Error al abrir caja");
     } finally {
       setLoading(false);
     }
   }
 
   async function registrarMovimiento() {
-    if (!movimientoForm.monto || !movimientoForm.concepto) return alert("Completa todos los campos");
+    if (!movimientoForm.monto || !movimientoForm.concepto) return void avisar("Completa todos los campos");
     try {
       setLoading(true);
       await api.post("/caja/movimiento", {
@@ -164,7 +165,7 @@ export default function Caja() {
       setMostrarMovimiento(false);
       await cargarEstado();
     } catch (error) {
-      alert("Error al registrar movimiento");
+      avisar("Error al registrar movimiento");
     } finally {
       setLoading(false);
     }
@@ -270,7 +271,7 @@ export default function Caja() {
         observaciones: cierre.observaciones || undefined,
       };
       await api.post("/caja/cerrar", payload);
-      alert("Caja cerrada. Descargando PDF...");
+      avisar("Caja cerrada. Descargando PDF...");
       generarPDFCierre();
       setMostrarModal(false);
       setCierre({
@@ -283,7 +284,7 @@ export default function Caja() {
       });
       await cargarEstado();
     } catch (error) {
-      alert("Error al cerrar caja");
+      avisar("Error al cerrar caja");
     } finally {
       setLoading(false);
     }
@@ -291,7 +292,7 @@ export default function Caja() {
 
   function imprimirTicketZ() {
     const ventanaImpresion = window.open("", "_blank");
-    if (!ventanaImpresion) return alert("Habilita las ventanas emergentes");
+    if (!ventanaImpresion) return void avisar("Habilita las ventanas emergentes");
 
     const html = `
       <!DOCTYPE html>

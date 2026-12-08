@@ -4,6 +4,8 @@ import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { AdminPagina, fechaHora } from "./AdminNav";
 import { AnuncioVista, AvisoAnuncio, BannerAnuncio, PopupAnuncio, urlMedia } from "../../components/anuncios/PiezasAnuncio";
+import { confirmar } from "../../lib/dialogo";
+import { Esqueleto } from "../../components/Estados";
 
 // Anuncios para los clientes de CENTRALA: avisos, banners con imagen/GIF/video y ventanas
 // emergentes con videos (YouTube, Vimeo o subidos), botones con enlace, a quién y cada cuánto.
@@ -501,7 +503,7 @@ export default function AdminAnuncios() {
 
       <h3 className="ane-titulo-lista">Tus anuncios</h3>
       {lista === null ? (
-        <p className="ap-vacio">Cargando…</p>
+        <Esqueleto />
       ) : lista.length === 0 ? (
         <div className="card ap-vacio">Aún no has publicado anuncios. Elige un formato arriba para empezar.</div>
       ) : (
@@ -573,7 +575,7 @@ export default function AdminAnuncios() {
                       type="button"
                       className="secondary"
                       onClick={async () => {
-                        if (!window.confirm("¿Eliminar este anuncio? También se borra su imagen o video.")) return;
+                        if (!(await confirmar("¿Eliminar este anuncio? También se borra su imagen o video."))) return;
                         await api.delete(`/admin/anuncios/${a.id}`);
                         cargar();
                       }}

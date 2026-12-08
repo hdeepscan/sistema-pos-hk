@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { mensajeError } from '../lib/errores';
+import { confirmar } from "../lib/dialogo";
 
 interface VarianteSinControl {
   shopifyProductId: string;
@@ -42,11 +43,11 @@ export default function VentaSinStockShopify() {
   async function corregir() {
     if (!resultado || resultado.variantes.length === 0) return;
     if (
-      !confirm(
+      !(await confirmar(
         `¿Dejar de vender sin stock en ${resultado.variantes.length} variante(s)?\n\n` +
           'Shopify mostrará "Agotado" cuando no haya unidades. Si vendes alguna en preventa (sin stock a propósito), ' +
           'no uses este botón y corrígela a mano en Shopify.'
-      )
+      ))
     ) {
       return;
     }

@@ -4,6 +4,7 @@ import { useSesionStore, usePermiso } from "../lib/store";
 import { mensajeError } from "../lib/errores";
 import { reproducir } from "../lib/sonidos";
 import { ScannerCamera } from "../components/ScannerCamera";
+import { avisar } from "../lib/dialogo";
 
 interface Variante {
   nombre: string;
@@ -122,7 +123,7 @@ export default function CreateProductMobile({ onClose }: { onClose: () => void }
       const { data: nuevoProducto } = await api.post("/productos", productoData);
 
       void reproducir("sonido_exito");
-      alert(`✅ Producto creado:\n${nuevoProducto.nombre}\nSKU: ${nuevoProducto.sku}`);
+      avisar(`✅ Producto creado:\n${nuevoProducto.nombre}\nSKU: ${nuevoProducto.sku}`);
 
       // Limpiar formulario
       setNombre("");

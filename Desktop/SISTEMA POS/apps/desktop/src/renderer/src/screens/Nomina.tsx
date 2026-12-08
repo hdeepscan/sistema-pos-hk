@@ -6,6 +6,8 @@ import { mensajeError } from "../lib/errores";
 import { exportarExcelHojas } from "../lib/export";
 import { useSesionStore } from "../lib/store";
 import { EditorNovedades, pesos, type LineaLiquidacion } from "../components/nomina/EditorNovedades";
+import { confirmar } from "../lib/dialogo";
+import { Esqueleto } from "../components/Estados";
 
 // Módulo de nómina: liquidaciones (quincena o mes), trabajadores y parámetros del año.
 
@@ -148,7 +150,7 @@ function Liquidaciones({ onAbrir }: { onAbrir: (id: string) => void }) {
       {error && <p className="error-text">{error}</p>}
       <div className="card fe-tabla">
         {!lista ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : lista.length === 0 ? (
           <p className="empty-state">Todavía no hay liquidaciones. Registra tus trabajadores y crea la primera.</p>
         ) : (
@@ -318,7 +320,7 @@ function DetalleLiquidacion({ id, onVolver }: { id: string; onVolver: () => void
   }
 
   async function quitar(l: LineaLiquidacion) {
-    if (!confirm(`¿Quitar a ${l.empleado.nombre} de esta liquidación?`)) return;
+    if (!(await confirmar(`¿Quitar a ${l.empleado.nombre} de esta liquidación?`))) return;
     try {
       await api.delete(`/nomina/periodos/${id}/lineas/${l.id}`);
       cargar();
@@ -328,7 +330,7 @@ function DetalleLiquidacion({ id, onVolver }: { id: string; onVolver: () => void
   }
 
   async function borrar() {
-    if (!confirm("¿Borrar esta liquidación en borrador?")) return;
+    if (!(await confirmar("¿Borrar esta liquidación en borrador?"))) return;
     try {
       await api.delete(`/nomina/periodos/${id}`);
       onVolver();
@@ -430,7 +432,7 @@ function DetalleLiquidacion({ id, onVolver }: { id: string; onVolver: () => void
     w.document.close();
   }
 
-  if (!p) return <div className="nom">{error ? <p className="error-text">{error}</p> : <p className="empty-state">Cargando...</p>}</div>;
+  if (!p) return <div className="nom">{error ? <p className="error-text">{error}</p> : <Esqueleto />}</div>;
   const editable = p.estado === "BORRADOR";
   const parametros = (p.parametros ?? { ...PARAMETROS_POR_DEFECTO, salarioMinimo: 0, auxilioTransporte: 0 }) as ParametrosNomina;
 
@@ -565,7 +567,7 @@ function DetalleLiquidacion({ id, onVolver }: { id: string; onVolver: () => void
         {p.estado === "PAGADA" && (
           <>
             <span className="fe-nota">Pagada {p.pagadaEn ? fecha(p.pagadaEn) : ""} · registrada en Gastos (Nómina).</span>
-            <button type="button" className="secondary" disabled={ocupado} onClick={() => confirm("¿Reabrir? Se borrarán los gastos que se registraron al pagarla.") && void estado("BORRADOR")}>
+            <button type="button" className="secondary" disabled={ocupado} onClick={async () => (await confirmar("¿Reabrir? Se borrarán los gastos que se registraron al pagarla.")) && void estado("BORRADOR")}>
               Reabrir
             </button>
           </>
@@ -677,7 +679,7 @@ function Trabajadores({ parametros }: { parametros: (ParametrosNomina & { config
   const nominaMensual = useMemo(() => (lista ?? []).filter((e) => e.activo).reduce((a, e) => a + e.salarioBasico, 0), [lista]);
 
   async function retirar(e: Empleado) {
-    if (!confirm(`¿Retirar a ${e.nombre}? Ya no aparecerá en las próximas liquidaciones (su historial se conserva).`)) return;
+    if (!(await confirmar(`¿Retirar a ${e.nombre}? Ya no aparecerá en las próximas liquidaciones (su historial se conserva).`))) return;
     try {
       await api.delete(`/nomina/empleados/${e.id}`);
       cargar();
@@ -705,7 +707,7 @@ function Trabajadores({ parametros }: { parametros: (ParametrosNomina & { config
       {error && <p className="error-text">{error}</p>}
       <div className="card fe-tabla">
         {!lista ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : lista.length === 0 ? (
           <p className="empty-state">Registra a tus trabajadores para empezar a liquidar la nómina.</p>
         ) : (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
+import { Esqueleto } from "../Estados";
 
 // Compras del cliente de la conversación: enviar el resumen de la compra o la factura electrónica
 // por el mismo chat. Si la factura no está emitida, se emite y el PDF sale solo al aprobarse.
@@ -131,7 +132,7 @@ export function ComprasChat({
         {aviso && <div className="msj-aviso">{aviso}</div>}
         {error && <div className="msj-error">{error}</div>}
         {!datos ? (
-          <p className="msj-config-ayuda">Cargando…</p>
+          <Esqueleto filas={3} />
         ) : !datos.clienteVinculado ? (
           <p className="msj-config-ayuda">
             Primero vincula esta conversación con un cliente de CENTRALA (panel "Cliente" a la derecha). Así aparecen aquí sus

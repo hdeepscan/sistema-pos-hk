@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { api } from '../lib/api';
 import { ArrowRight, Check, Zap, Link2, Settings } from 'lucide-react';
 import { useSesionStore } from '../lib/store';
+import { Esqueleto } from "./Estados";
 
 type Paso = 1 | 2 | 3;
 
@@ -134,7 +135,7 @@ export default function ShopifySetupWizard() {
   if (cargando) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
-        <div>Cargando...</div>
+        <Esqueleto />
       </div>
     );
   }

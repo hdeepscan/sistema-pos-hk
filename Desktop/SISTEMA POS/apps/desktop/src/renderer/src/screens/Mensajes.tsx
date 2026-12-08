@@ -9,6 +9,7 @@ import { Redactor, type RespuestaRapida } from "../components/mensajes/Redactor"
 import { ConfigMensajes } from "../components/mensajes/ConfigMensajes";
 import { EnviarProducto } from "../components/mensajes/EnviarProducto";
 import { ComprasChat } from "../components/mensajes/ComprasChat";
+import { confirmar } from "../lib/dialogo";
 
 type TipoCanal = "MESSENGER" | "INSTAGRAM" | "WHATSAPP";
 
@@ -279,7 +280,7 @@ export default function Mensajes() {
   }
 
   async function desconectar(canal: Canal) {
-    if (!confirm(`¿Desconectar ${canal.usuario || canal.nombre}? Dejarán de llegar sus mensajes a CENTRALA.`)) return;
+    if (!(await confirmar(`¿Desconectar ${canal.usuario || canal.nombre}? Dejarán de llegar sus mensajes a CENTRALA.`))) return;
     try {
       await api.delete(`/mensajeria/canales/${canal.id}`);
       cargarCanales();

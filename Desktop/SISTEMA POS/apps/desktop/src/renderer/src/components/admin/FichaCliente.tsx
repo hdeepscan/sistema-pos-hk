@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
+import { confirmar } from "../../lib/dialogo";
+import { Esqueleto } from "../Estados";
 
 // Ficha de un negocio en el panel de CENTRALA: suscripción, uso, usuarios, pagos e historial,
 // con las acciones para manejar la suscripción.
@@ -209,7 +211,7 @@ export default function FichaCliente({
         {aviso && <div className="fc-aviso">{aviso}</div>}
 
         {!ficha || !s ? (
-          !error && <div className="loading">Cargando…</div>
+          !error && <Esqueleto />
         ) : (
           <div className="drawer-content">
             <div className={`fc-estado fc-estado-${s.estado}`}>
@@ -692,7 +694,7 @@ function Notas({ empresaId }: { empresaId: string }) {
       </div>
       {error && <p className="error-text">{error}</p>}
       {notas === null ? (
-        <div className="fc-vacio">Cargando…</div>
+        <Esqueleto filas={3} />
       ) : notas.length === 0 ? (
         <div className="fc-vacio">Sin notas todavía.</div>
       ) : (
@@ -733,7 +735,7 @@ function Notas({ empresaId }: { empresaId: string }) {
                     className="fc-chip"
                     style={{ fontSize: 11 }}
                     onClick={async () => {
-                      if (!window.confirm("¿Borrar esta nota?")) return;
+                      if (!(await confirmar("¿Borrar esta nota?"))) return;
                       await api.delete(`/admin/notas/${n.id}`);
                       cargar();
                     }}

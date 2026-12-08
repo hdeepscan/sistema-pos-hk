@@ -1,0 +1,267 @@
+/*
+ * CENTRALA · Pulido visual
+ * Ventanas propias (en vez de los cuadros del navegador), esqueletos de carga,
+ * pantallas vacías y la entrada suave al cambiar de pantalla.
+ */
+
+/* ---------- Entrada suave entre pantallas ---------- */
+@keyframes paginaEntra {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+.pagina-entra { animation: paginaEntra 0.18s ease-out; }
+
+/* ---------- Ventanas (confirmar / avisar / pedir texto) ---------- */
+@keyframes dlgFondo { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dlgEntra {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.dlg-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 20, 51, 0.38);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: dlgFondo 0.16s ease-out;
+}
+.dlg {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  border-radius: 24px;
+  padding: 28px 26px 22px;
+  text-align: center;
+  box-shadow: 0 34px 70px -24px rgba(8, 20, 51, 0.45), 0 0 0 1px rgba(8, 20, 51, 0.04);
+  animation: dlgEntra 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.dlg-sale { opacity: 0; transition: opacity 0.14s ease; }
+.dlg-sale .dlg { transform: scale(0.97); transition: transform 0.14s ease; }
+.dlg-icono {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1f5bff;
+  background: #eaf1ff;
+}
+.dlg-exito .dlg-icono { color: #16a34a; background: #e8f9ef; }
+.dlg-aviso .dlg-icono { color: #ea580c; background: #fff3e8; }
+.dlg-peligro .dlg-icono { color: #dc2626; background: #fdecec; }
+.dlg h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #081433;
+}
+.dlg p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #3d4b66;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.dlg-input {
+  width: 100%;
+  margin-top: 16px;
+  text-align: left;
+}
+.dlg-botones {
+  display: flex;
+  gap: 10px;
+  margin-top: 22px;
+}
+.dlg-botones button {
+  flex: 1;
+  min-height: 46px;
+  border-radius: 999px;
+}
+@media (max-width: 480px) {
+  .dlg-fondo { align-items: flex-end; padding: 0; }
+  .dlg { max-width: none; border-radius: 24px 24px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+  @keyframes dlgEntraMovil { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .dlg { animation-name: dlgEntraMovil; }
+  .dlg-botones { flex-direction: column-reverse; }
+}
+
+/* ---------- Esqueletos de carga ---------- */
+@keyframes esqBrillo {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.esq { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
+.esq-fila {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 6px;
+  border-bottom: 1px solid #eef2f8;
+}
+.esq-fila:last-child { border-bottom: none; }
+.esq-textos { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.esq-c {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #edf1f8 0%, #edf1f8 35%, #f8faff 50%, #edf1f8 65%, #edf1f8 100%);
+  background-size: 250% 100%;
+  animation: esqBrillo 1.4s ease-in-out infinite;
+}
+.esq-corta { height: 10px; width: 34%; opacity: 0.8; }
+.esq-avatar { width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0; }
+.esq-valor { width: 70px; height: 14px; flex-shrink: 0; }
+.esq-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.esq-tarjeta { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #eef2f8; border-radius: 16px; }
+.esq-img { height: 90px; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { .esq-c { animation: none; } }
+
+/* ---------- Pantallas vacías ---------- */
+@keyframes vacioEntra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 38px 16px 34px;
+  animation: vacioEntra 0.3s ease-out;
+}
+.vacio-icono {
+  width: 68px;
+  height: 68px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1f5bff;
+  background: linear-gradient(145deg, #eaf1ff 0%, #e3fbff 100%);
+  box-shadow: inset 0 0 0 1px rgba(31, 91, 255, 0.08), 0 14px 26px -18px rgba(31, 91, 255, 0.7);
+  margin-bottom: 16px;
+}
+.vacio h4 { margin: 0 0 6px; font-size: 17px; font-weight: 800; color: #081433; }
+.vacio p { margin: 0; max-width: 360px; font-size: 14px; line-height: 1.55; color: #5b6b85; }
+.vacio-acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+.vacio-acciones button { min-height: 44px; }
+
+/* Los mensajes "No hay…" que ya existían también se ven como pantalla vacía (con ícono). */
+p.empty-state:not([style]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 34px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #5b6b85;
+  animation: vacioEntra 0.3s ease-out;
+}
+p.empty-state:not([style])::before {
+  content: "";
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 24 24' fill='none' stroke='%231F5BFF' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center / 26px no-repeat,
+    linear-gradient(145deg, #eaf1ff 0%, #e3fbff 100%);
+  box-shadow: inset 0 0 0 1px rgba(31, 91, 255, 0.08);
+}
+
+/* ---------- Punto de venta ---------- */
+/* Fila que se ilumina al agregar un producto (dos nombres para poder repetir la animación) */
+@keyframes posDestello0 { from { background: #dceaff; } to { background: transparent; } }
+@keyframes posDestello1 { from { background: #dceaff; } to { background: transparent; } }
+tr.pos-destello-0 > td { animation: posDestello0 0.9s ease-out; }
+tr.pos-destello-1 > td { animation: posDestello1 0.9s ease-out; }
+@keyframes posFilaEntra { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+tr.pos-fila { animation: posFilaEntra 0.22s ease-out; }
+
+/* Resultados de búsqueda */
+.pos-resultado { transition: background 0.12s ease, transform 0.12s ease; }
+.pos-resultado:hover { background: #f1f6ff !important; }
+.pos-resultado:active { transform: scale(0.99); }
+
+/* Total grande en azul marino */
+@keyframes posTotalSalta {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.07); color: #7fe9ff; }
+  100% { transform: scale(1); }
+}
+.pos-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  color: #fff;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(47, 227, 255, 0.28) 0%, transparent 55%),
+    linear-gradient(135deg, #081433 0%, #0e2257 100%);
+  box-shadow: 0 18px 34px -20px rgba(8, 20, 51, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.pos-total > div { display: flex; flex-direction: column; gap: 2px; }
+.pos-total-etiqueta { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
+.pos-total-items { font-size: 12.5px; color: rgba(255, 255, 255, 0.55); }
+.pos-total-valor {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+  animation: posTotalSalta 0.35s ease-out;
+}
+
+/* Botón de cobrar más grande */
+button.pos-cobrar {
+  min-height: 56px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+/* Venta exitosa: anillo que se expande y total en degradado */
+@keyframes ventaAnillo {
+  from { transform: scale(0.6); opacity: 0.55; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+.venta-exitosa { border-radius: 24px !important; padding: 28px 24px 22px !important; animation: dlgEntra 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.venta-exitosa .check-circle { position: relative; }
+.venta-exitosa .check-circle::before,
+.venta-exitosa .check-circle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  border: 2px solid rgba(34, 197, 94, 0.55);
+  animation: ventaAnillo 0.9s ease-out 0.35s both;
+  pointer-events: none;
+}
+.venta-exitosa .check-circle::after { animation-delay: 0.55s; }
+.venta-exitosa-total {
+  margin: 4px 0;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(120deg, #1f5bff 0%, #2f8cff 45%, #20c9e6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  tr.pos-fila, tr.pos-destello-0 > td, tr.pos-destello-1 > td, .pos-total-valor,
+  .venta-exitosa .check-circle::before, .venta-exitosa .check-circle::after { animation: none; }
+}

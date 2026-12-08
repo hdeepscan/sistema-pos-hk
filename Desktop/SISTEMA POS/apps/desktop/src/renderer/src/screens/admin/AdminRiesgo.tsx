@@ -3,6 +3,8 @@ import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { AdminPagina, fechaCorta } from "./AdminNav";
 import FichaCliente from "../../components/admin/FichaCliente";
+import { avisar } from "../../lib/dialogo";
+import { Esqueleto } from "../../components/Estados";
 
 // Clientes en riesgo de irse: dejaron de vender o de entrar, o están por vencer.
 
@@ -59,7 +61,7 @@ export default function AdminRiesgo() {
     >
       {error && <p className="error-text">{error}</p>}
       {lista === null ? (
-        <p className="ap-vacio">Cargando…</p>
+        <Esqueleto />
       ) : lista.length === 0 ? (
         <div className="card ap-vacio">✅ Ningún cliente en riesgo con este criterio.</div>
       ) : (
@@ -103,9 +105,9 @@ export default function AdminRiesgo() {
                     setEnviando(c.id);
                     try {
                       await api.post("/admin/recordatorios", { empresaIds: [c.id] });
-                      alert(`Recordatorio enviado a ${c.nombre}`);
+                      avisar(`Recordatorio enviado a ${c.nombre}`);
                     } catch (err) {
-                      alert(mensajeError(err, "No se pudo enviar"));
+                      avisar(mensajeError(err, "No se pudo enviar"));
                     } finally {
                       setEnviando(null);
                     }
@@ -123,9 +125,9 @@ export default function AdminRiesgo() {
           empresaId={ficha}
           onCerrar={() => setFicha(null)}
           onCambio={cargar}
-          onBloquear={() => alert("Para bloquear, hazlo desde la lista de Clientes.")}
-          onResetPassword={() => alert("Para resetear la contraseña, hazlo desde la lista de Clientes.")}
-          onCorreo={() => alert("Para enviar un correo, hazlo desde la lista de Clientes.")}
+          onBloquear={() => avisar("Para bloquear, hazlo desde la lista de Clientes.")}
+          onResetPassword={() => avisar("Para resetear la contraseña, hazlo desde la lista de Clientes.")}
+          onCorreo={() => avisar("Para enviar un correo, hazlo desde la lista de Clientes.")}
         />
       )}
     </AdminPagina>

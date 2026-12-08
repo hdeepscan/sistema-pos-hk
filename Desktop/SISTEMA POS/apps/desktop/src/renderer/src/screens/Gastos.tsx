@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { TrendingDown, Briefcase, Wallet, Plus, XCircle, Trash2, DollarSign } from "lucide-react";
+import { avisar, confirmar } from "../lib/dialogo";
 
 const styles = `
   .gastos-container { min-height: 100vh; background: #FFFFFF; padding: 32px; }
@@ -98,7 +99,7 @@ export default function Gastos() {
 
   async function guardarGasto() {
     if (!form.categoria || !form.monto) {
-      alert("Completa todos los campos requeridos");
+      avisar("Completa todos los campos requeridos");
       return;
     }
     try {
@@ -114,7 +115,7 @@ export default function Gastos() {
       setMostrarModal(false);
       await cargarGastos();
     } catch (error) {
-      alert("Error al guardar gasto");
+      avisar("Error al guardar gasto");
       console.error(error);
     } finally {
       setLoading(false);
@@ -122,12 +123,12 @@ export default function Gastos() {
   }
 
   async function eliminarGasto(id: string) {
-    if (!confirm("¿Eliminar este gasto?")) return;
+    if (!(await confirmar("¿Eliminar este gasto?"))) return;
     try {
       await api.delete(`/gastos/${id}`);
       await cargarGastos();
     } catch (error) {
-      alert("Error al eliminar");
+      avisar("Error al eliminar");
     }
   }
 

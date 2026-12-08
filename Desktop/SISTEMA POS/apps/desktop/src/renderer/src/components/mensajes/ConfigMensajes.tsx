@@ -3,6 +3,8 @@ import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { avisosMensajes, sonarMensaje } from "../../lib/mensajes-avisos";
 import type { RespuestaRapida } from "./Redactor";
+import { confirmar } from "../../lib/dialogo";
+import { Esqueleto } from "../Estados";
 
 type Pestana = "rapidas" | "bienvenida" | "horario" | "avisos";
 type Dia = { abre: string; cierra: string } | null;
@@ -110,7 +112,7 @@ function RespuestasRapidas({ respuestas, onCambio }: { respuestas: RespuestaRapi
   }
 
   async function borrar(r: RespuestaRapida) {
-    if (!confirm(`¿Borrar la respuesta /${r.atajo}?`)) return;
+    if (!(await confirmar(`¿Borrar la respuesta /${r.atajo}?`))) return;
     await api.delete(`/mensajeria/respuestas/${r.id}`).catch(() => {});
     onCambio();
   }
@@ -206,7 +208,7 @@ function Automatizaciones({ parte, puedeConfigurar }: { parte: "bienvenida" | "h
       .catch((err) => setError(mensajeError(err)));
   }, []);
 
-  if (!c) return <div className="msj-config-cuerpo">{error ? <span className="error-text">{error}</span> : "Cargando..."}</div>;
+  if (!c) return <div className="msj-config-cuerpo">{error ? <span className="error-text">{error}</span> : <Esqueleto filas={3} />}</div>;
   const horario = c.horario ?? HORARIO_INICIAL;
 
   async function guardar() {

@@ -6,6 +6,7 @@ import { mensajeError } from "../lib/errores";
 import { generarSKUCorto } from "../lib/barcode";
 import { ScannerCamera } from "../components/ScannerCamera";
 import { camaraDisponible } from "../lib/scanner";
+import { confirmar } from "../lib/dialogo";
 
 // "Escanear y cargar": se escanea el código de barras que ya trae el producto (Coca-Cola,
 // jugos, paquetes...). Si el producto ya existe, se suma la cantidad; si no, se crea ahí
@@ -411,8 +412,8 @@ export default function EscanearCargar() {
               <button
                 type="button"
                 className="esc-vaciar"
-                onClick={() => {
-                  if (window.confirm("¿Vaciar la lista? No se guarda nada.")) setItems([]);
+                onClick={async () => {
+                  if ((await confirmar("¿Vaciar la lista? No se guarda nada."))) setItems([]);
                 }}
               >
                 Vaciar

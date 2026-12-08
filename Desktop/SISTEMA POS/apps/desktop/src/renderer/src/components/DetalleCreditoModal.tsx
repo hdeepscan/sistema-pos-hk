@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
+import { Esqueleto } from "./Estados";
 
 interface ProximoPago {
   cuota: number;
@@ -159,7 +160,7 @@ export function DetalleCreditoModal({
         <div className="seccion-pagos">
           <h3>Próximas fechas de pago</h3>
           {cargando ? (
-            <p style={{ fontSize: 13, color: "#999" }}>Cargando...</p>
+            <Esqueleto filas={3} />
           ) : proximosPagos.length > 0 ? (
             <table className="tabla-pagos">
               <thead>
@@ -187,7 +188,7 @@ export function DetalleCreditoModal({
         <div className="seccion-abonos">
           <h3>Historial de abonos</h3>
           {cargando ? (
-            <p style={{ fontSize: 13, color: "#999" }}>Cargando...</p>
+            <Esqueleto filas={3} />
           ) : abonos.length > 0 ? (
             <table className="tabla-abonos">
               <thead>

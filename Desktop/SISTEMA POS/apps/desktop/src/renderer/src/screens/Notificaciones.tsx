@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { mensajeError } from "../lib/errores";
 import { electronAPI } from "../lib/electron-api";
+import { avisar } from "../lib/dialogo";
+import { Esqueleto } from "../components/Estados";
 
 interface Pedido {
   id: string;
@@ -103,7 +105,7 @@ export default function Notificaciones() {
 
   function verPedido(ordenId: string) {
     if (!shopDomain) {
-      alert("Shopify no está conectado. Configura tu conexión a Shopify en el módulo de Shopify.");
+      avisar("Shopify no está conectado. Configura tu conexión a Shopify en el módulo de Shopify.");
       return;
     }
     electronAPI.abrirEnlaceExterno(`https://${shopDomain}/admin/orders/${ordenId}`);
@@ -213,7 +215,7 @@ export default function Notificaciones() {
 
       <div className="card">
         {cargando ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : error ? (
           <p className="error-text">{error}</p>
         ) : pedidos.length === 0 ? (

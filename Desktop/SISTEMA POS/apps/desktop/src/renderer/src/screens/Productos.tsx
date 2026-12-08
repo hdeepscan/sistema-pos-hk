@@ -33,6 +33,8 @@ import {
   IconoSucursal,
   IconoEtiqueta,
 } from "../lib/iconos";
+import { avisar, confirmar } from "../lib/dialogo";
+import { Esqueleto, Vacio } from "../components/Estados";
 
 // Convierte la variante en lineas legibles usando formatearVariante de shared
 // Luego las divide por comas para mostrar en múltiples líneas
@@ -135,6 +137,7 @@ export default function Productos() {
   // Con ?id= se abre ese producto directamente (desde la pantalla de Shopify).
   const [seleccionadoId, setSeleccionadoId] = useState<string | null>(() => new URLSearchParams(location.search).get("id"));
   const [errorLista, setErrorLista] = useState<string | null>(null);
+  const [listaCargada, setListaCargada] = useState(false);
   const [errorDetalle, setErrorDetalle] = useState<string | null>(null);
   const [detalle, setDetalle] = useState<ProductoDetalle | null>(null);
   const [colecciones, setColecciones] = useState<Coleccion[]>([]);
@@ -150,6 +153,8 @@ export default function Productos() {
     } catch (err) {
       setProductos([]);
       setErrorLista(mensajeError(err, "No se pudo cargar la lista de productos"));
+    } finally {
+      setListaCargada(true);
     }
   }, [busqueda]);
 
@@ -268,7 +273,21 @@ export default function Productos() {
               );
             })}
             {errorLista && <p className="error-text">{errorLista}</p>}
-            {productosAgrupados.length === 0 && !errorLista && <p className="empty-state">Sin resultados</p>}
+            {!listaCargada && <Esqueleto filas={7} />}
+            {listaCargada && productosAgrupados.length === 0 && !errorLista &&
+              (busqueda.trim() ? (
+                <Vacio icono="buscar" titulo="Sin resultados" texto={`Ningún producto coincide con “${busqueda.trim()}”.`} />
+              ) : (
+                <Vacio
+                  icono="productos"
+                  titulo="Aún no tienes productos"
+                  texto="Escanea el código de barras que ya traen, o créalos a mano."
+                  acciones={[
+                    { texto: "Escanear y cargar", icono: "escanear", onClick: () => navigate("/escanear") },
+                    { texto: "Crear producto", icono: "nuevo", secundaria: true, onClick: () => setMostrarNuevo(true) },
+                  ]}
+                />
+              ))}
           </div>
         </div>
 
@@ -480,11 +499,11 @@ function InventarioSection({ producto, onActualizado }: { producto: ProductoDeta
 
   async function eliminarVariante(u: UnidadInventario) {
     const nombre = [u.nombre, ...lineasVariante(u)].filter(Boolean).join(" · ");
-    if (!confirm(`¿Eliminar la variante "${nombre}"? Se quitara del POS y de Shopify.`)) return;
+    if (!(await confirmar(`¿Eliminar la variante "${nombre}"? Se quitara del POS y de Shopify.`))) return;
     setError(null);
     try {
       const { data } = await api.delete(`/productos/${u.id}/variante`);
-      if (data?.shopifyError) alert(`${data.mensaje}\n\nOjo en Shopify: ${data.shopifyError}`);
+      if (data?.shopifyError) avisar(`${data.mensaje}\n\nOjo en Shopify: ${data.shopifyError}`);
       cargar();
       onActualizado();
     } catch (err: any) {
@@ -967,15 +986,15 @@ function DetalleProducto({
       cuantas > 0
         ? `¿Eliminar "${producto.nombre}" y sus ${cuantas} variante(s)? Se quitara del POS y de Shopify. Esta accion no se puede deshacer.`
         : `¿Eliminar "${producto.nombre}"? Se quitara del POS y de Shopify. Esta accion no se puede deshacer.`;
-    if (!confirm(texto)) return;
+    if (!(await confirmar(texto))) return;
     setAccionando(true);
     setError(null);
     try {
       const { data } = await api.delete(`/productos/${producto.id}`);
       if (data?.shopifyError) {
-        alert(`${data.mensaje}\n\nOjo: hubo un problema al eliminar en Shopify: ${data.shopifyError}`);
+        avisar(`${data.mensaje}\n\nOjo: hubo un problema al eliminar en Shopify: ${data.shopifyError}`);
       } else if (data?.archivado) {
-        alert(data.mensaje);
+        avisar(data.mensaje);
       }
       onEliminado();
     } catch (err: any) {

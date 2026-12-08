@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { AdminPagina, fechaCorta, pesos } from "./AdminNav";
+import { confirmar } from "../../lib/dialogo";
 
 // Precios de los planes de CENTRALA y cupones de descuento.
 
@@ -327,7 +328,7 @@ export default function AdminPlanes() {
                       <button
                         className="secondary"
                         onClick={async () => {
-                          if (!window.confirm(c.usos > 0 ? `El cupón ${c.codigo} ya se usó: se desactivará.` : `¿Eliminar el cupón ${c.codigo}?`)) return;
+                          if (!(await confirmar(c.usos > 0 ? `El cupón ${c.codigo} ya se usó: se desactivará.` : `¿Eliminar el cupón ${c.codigo}?`))) return;
                           await api.delete(`/admin/cupones/${c.id}`);
                           cargar();
                         }}

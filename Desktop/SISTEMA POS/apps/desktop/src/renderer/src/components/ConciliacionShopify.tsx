@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { mensajeError } from '../lib/errores';
+import { confirmar } from "../lib/dialogo";
 
 interface FilaProducto {
   productoId: string;
@@ -94,14 +95,14 @@ export default function ConciliacionShopify() {
   }, []);
 
   async function ejecutar(accion: Accion) {
-    if (accion === 'shopify' && !window.confirm(
+    if (accion === 'shopify' && !(await confirmar(
       'Se cambiará el inventario de Shopify para que quede IGUAL al de CENTRALA (sucursal ecommerce).\n\n' +
       'Úsalo cuando CENTRALA tiene el inventario correcto. ¿Continuar?'
-    )) return;
-    if (accion === 'centrala' && !window.confirm(
+    ))) return;
+    if (accion === 'centrala' && !(await confirmar(
       'Se cambiará el inventario de CENTRALA (sucursal ecommerce) para que quede IGUAL al de Shopify.\n\n' +
       'Úsalo solo cuando Shopify tiene el inventario correcto. Quedará registrado como ajuste. ¿Continuar?'
-    )) return;
+    ))) return;
     setCargando(accion);
     setError(null);
     setAviso(null);
@@ -129,10 +130,10 @@ export default function ConciliacionShopify() {
   async function cambiarUbicacion(locationId: string) {
     if (!info || locationId === info.ubicacionActual) return;
     const nombre = info.ubicaciones.find((u) => u.id === locationId)?.nombre ?? locationId;
-    if (!window.confirm(
+    if (!(await confirmar(
       `¿Vincular la sucursal "${info.sucursal?.nombre}" con la ubicación de Shopify "${nombre}"?\n\n` +
       'Desde ahora el inventario se sincronizará con esa ubicación. Después revisa las diferencias.'
-    )) return;
+    ))) return;
     setCargando('ubicacion');
     setError(null);
     try {

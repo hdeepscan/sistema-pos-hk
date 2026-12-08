@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { mensajeError } from "../lib/errores";
+import { confirmar } from "../lib/dialogo";
+import { Esqueleto } from "../components/Estados";
 
 interface Cuenta {
   id: string;
@@ -91,7 +93,7 @@ export default function CuentasBancarias() {
   }
 
   async function eliminar(c: Cuenta) {
-    if (!confirm(`¿Eliminar la cuenta "${c.nombre}"?`)) return;
+    if (!(await confirmar(`¿Eliminar la cuenta "${c.nombre}"?`))) return;
     try {
       await api.delete(`/cuentas-bancarias/${c.id}`);
       cargar();
@@ -116,7 +118,7 @@ export default function CuentasBancarias() {
 
       <div className="card">
         {cargando ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : cuentas.length === 0 ? (
           <p className="empty-state">No hay cuentas todavia. Crea la primera con "+ Nueva cuenta".</p>
         ) : (

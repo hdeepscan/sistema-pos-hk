@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useSesionStore, usePermiso, useTemaStore } from "../lib/store";
 import { useMensajeNuevo, usePedidoShopify } from "../lib/socket";
@@ -243,6 +243,15 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
   // en solo lectura (el aviso de cobro lo explica y solo se bloquea vender).
   const soloLectura = useCobroStore((st) => st.estado?.fase === "solo_lectura");
   const pantallaDeVenta = location.pathname === "/pos" || location.pathname === "/caja";
+  // Al cambiar de pantalla, el contenido aparece con un desvanecido corto (sin volver a montarlo).
+  const refPagina = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = refPagina.current;
+    if (!el) return;
+    el.classList.remove("pagina-entra");
+    void el.offsetWidth;
+    el.classList.add("pagina-entra");
+  }, [location.pathname]);
 
   return (
     <>
@@ -549,7 +558,7 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
         </button>
       </aside>
 
-      <main className="main-content" data-clarity-mask="true">
+      <main ref={refPagina} className="main-content" data-clarity-mask="true">
         <BannerCobro />
         <AnunciosBanner />
         {isMobile && <InstalarAppBanner />}

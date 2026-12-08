@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { exportarExcel, exportarPDF, exportarCSV, type ColumnaExport } from "./export";
+import { avisar } from "./dialogo";
 
 export function BotonesExportar<T>({
   nombreArchivo,
@@ -22,7 +23,7 @@ export function BotonesExportar<T>({
       else await exportarCSV(nombreArchivo, columnas, filas);
     } catch (err) {
       console.error("Error exportando", err);
-      window.alert("No se pudo generar el archivo. Intenta de nuevo y, si sigue fallando, escríbenos por soporte.");
+      avisar("No se pudo generar el archivo. Intenta de nuevo y, si sigue fallando, escríbenos por soporte.");
     } finally {
       setExportando(null);
     }

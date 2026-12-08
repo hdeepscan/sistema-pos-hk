@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { mensajeError } from "../lib/errores";
 import { useSesionStore, usePermiso } from "../lib/store";
+import { confirmar } from "../lib/dialogo";
+import { Esqueleto } from "../components/Estados";
 
 // Los montos llegan como texto (Decimal de Prisma): siempre se convierten con Number().
 type Numero = number | string;
@@ -209,7 +211,7 @@ export default function Cotizaciones() {
   }
 
   async function eliminar(c: Cotizacion) {
-    if (!window.confirm(`¿Eliminar la cotización ${c.numero} de ${c.clienteNombre}? No se puede deshacer.`)) return;
+    if (!(await confirmar(`¿Eliminar la cotización ${c.numero} de ${c.clienteNombre}? No se puede deshacer.`))) return;
     setProcesando(c.id);
     try {
       await api.delete(`/cotizaciones/${c.id}`);
@@ -446,7 +448,7 @@ export default function Cotizaciones() {
 
       <div className="card">
         {cargandoLista ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : filtradas.length === 0 ? (
           <p className="empty-state">
             {cotizaciones.length === 0 ? 'Aún no hay cotizaciones. Crea la primera con "+ Nueva cotización".' : "Ninguna cotización coincide con el filtro"}

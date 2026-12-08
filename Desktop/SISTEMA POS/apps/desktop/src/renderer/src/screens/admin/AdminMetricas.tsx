@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { AdminPagina, pesos } from "./AdminNav";
+import { Esqueleto } from "../../components/Estados";
 
 // Métricas del negocio de CENTRALA: ingresos mes a mes, clientes que entran y que se van,
 // conversión de pruebas e ingreso mensual recurrente.
@@ -40,7 +41,7 @@ export default function AdminMetricas() {
     <AdminPagina titulo="Métricas de CENTRALA" descripcion="Cómo va tu negocio: últimos 12 meses. No incluye tus propios negocios.">
       {error && <p className="error-text">{error}</p>}
       {!m ? (
-        !error && <p className="ap-vacio">Cargando…</p>
+        !error && <Esqueleto />
       ) : (
         <>
           <div className="ap-kpis">

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { api } from "../lib/api";
 import { useSesionStore, usePermiso } from "../lib/store";
 import { mensajeError } from "../lib/errores";
+import { Esqueleto } from "../components/Estados";
 
 interface CuentaContable {
   id: string;
@@ -222,7 +223,7 @@ export default function Contabilidad() {
           <div className="card">
             <h4 style={{ marginTop: 0 }}>Plan de Cuentas ({cuentas.length})</h4>
             {cargando ? (
-              <p>Cargando...</p>
+              <Esqueleto />
             ) : cuentas.length === 0 ? (
               <p style={{ color: "var(--text-muted)" }}>Sin cuentas creadas</p>
             ) : (
@@ -298,7 +299,7 @@ export default function Contabilidad() {
           <div className="card">
             <h4 style={{ marginTop: 0 }}>Asientos Recientes ({asientos.length})</h4>
             {cargando ? (
-              <p>Cargando...</p>
+              <Esqueleto />
             ) : asientos.length === 0 ? (
               <p style={{ color: "var(--text-muted)" }}>Sin asientos creados</p>
             ) : (

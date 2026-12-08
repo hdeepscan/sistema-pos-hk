@@ -13,6 +13,7 @@ import {
   IconoInventario,
   IconoBasura,
 } from "../lib/iconos";
+import { confirmar } from "../lib/dialogo";
 
 interface Evento {
   id: string;
@@ -202,7 +203,7 @@ export default function Calendario() {
     cargar();
   }
   async function eliminar(e: Evento) {
-    if (!confirm(`¿Eliminar el evento "${e.titulo}"?`)) return;
+    if (!(await confirmar(`¿Eliminar el evento "${e.titulo}"?`))) return;
     await api.delete(`/calendario/${e.id}`).catch(() => {});
     cargar();
   }

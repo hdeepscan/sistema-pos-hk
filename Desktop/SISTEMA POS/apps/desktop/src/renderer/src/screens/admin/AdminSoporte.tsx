@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { mensajeError } from "../../lib/errores";
 import { useEventoSocket } from "../../lib/socket";
 import { AdminPagina, fechaHora } from "./AdminNav";
+import { Esqueleto } from "../../components/Estados";
 
 // Bandeja de soporte del dueño: conversaciones con cada negocio.
 
@@ -111,7 +112,7 @@ export default function AdminSoporte() {
             <input type="checkbox" checked={verCerradas} onChange={(e) => setVerCerradas(e.target.checked)} /> Ver también las cerradas
           </label>
           {lista === null ? (
-            <p className="ap-vacio">Cargando…</p>
+            <Esqueleto />
           ) : visibles.length === 0 ? (
             <p className="ap-vacio">No hay conversaciones.</p>
           ) : (

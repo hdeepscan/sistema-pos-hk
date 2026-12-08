@@ -14,6 +14,8 @@ import { ModalCredito } from "../components/ModalCredito";
 import { DetalleCreditoModal } from "../components/DetalleCreditoModal";
 import { electronAPI } from "../lib/electron-api";
 import { nombreConVariante, textoVariante } from "../lib/variantes";
+import { confirmar, pedirTexto } from "../lib/dialogo";
+import { Vacio } from "../components/Estados";
 
 interface Producto {
   id: string;
@@ -144,6 +146,8 @@ export default function Pos() {
   const [error, setError] = useState<string | null>(null);
   const [procesando, setProcesando] = useState(false);
   const [ventaExitosa, setVentaExitosa] = useState<ResultadoVenta | null>(null);
+  // Fila que se ilumina un momento al agregar un producto (n cambia para repetir la animación).
+  const [destacado, setDestacado] = useState<{ id: string; n: number } | null>(null);
   const navigate = useNavigate();
   // Factura electrónica: opcional en cada venta, solo con paquete y cuenta de TFactura conectada.
   const [estadoFE, setEstadoFE] = useState<EstadoFE | null>(null);
@@ -239,6 +243,7 @@ export default function Pos() {
 
   function agregarAlCarrito(p: Producto) {
     void reproducir("producto_agregado");
+    setDestacado((d) => ({ id: p.id, n: (d?.n ?? 0) + 1 }));
     setCarrito((prev) => {
       const existente = prev.find((i) => i.productoId === p.id);
       if (existente) {
@@ -352,18 +357,19 @@ export default function Pos() {
   const total = Math.max(0, Math.round((subtotal - montoDescuento - valorPuntos) * 100) / 100);
   const dineroRecibidoNum = dineroRecibido.trim() === "" ? null : Number(dineroRecibido);
   const cambio = dineroRecibidoNum !== null ? dineroRecibidoNum - total : null;
+  const unidades = carrito.reduce((a, i) => a + i.cantidad, 0);
 
-  function guardarEnEspera() {
+  async function guardarEnEspera() {
     if (carrito.length === 0) return;
-    const nombre = prompt("Nombre o referencia para esta venta en espera:", `Cliente ${enEspera.length + 1}`);
+    const nombre = await pedirTexto("Nombre o referencia para esta venta en espera:", `Cliente ${enEspera.length + 1}`);
     if (nombre === null) return;
     setEnEspera((prev) => [...prev, { id: uuidv4(), nombre: nombre || `Venta ${prev.length + 1}`, carrito, creada: Date.now() }]);
     limpiarCarrito();
     setMensaje("Venta guardada en espera");
   }
 
-  function recuperarEspera(v: VentaEnEspera) {
-    if (carrito.length > 0 && !confirm("El carrito actual tiene productos. ¿Reemplazarlo por la venta en espera?")) return;
+  async function recuperarEspera(v: VentaEnEspera) {
+    if (carrito.length > 0 && !(await confirmar("El carrito actual tiene productos. ¿Reemplazarlo por la venta en espera?"))) return;
     setCarrito(v.carrito);
     setEnEspera((prev) => prev.filter((e) => e.id !== v.id));
   }
@@ -677,7 +683,7 @@ export default function Pos() {
                   return (
                     <div
                       key={p.id}
-                      className="list-item"
+                      className="list-item pos-resultado"
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -758,9 +764,11 @@ export default function Pos() {
           </div>
 
           {carrito.length === 0 ? (
-            <div className="empty-state" style={{ padding: "48px 0" }}>
-              El carrito esta vacio — escanea un codigo de barras, busca un producto o usa "+ Venta libre"
-            </div>
+            <Vacio
+              icono="carrito"
+              titulo="Listo para vender"
+              texto={<>Escanea un código de barras, busca un producto o usa <b>Venta libre</b>.</>}
+            />
           ) : (
             <table>
               <thead>
@@ -774,7 +782,10 @@ export default function Pos() {
               </thead>
               <tbody>
                 {carrito.map((i) => (
-                  <tr key={i.productoId}>
+                  <tr
+                    key={i.productoId}
+                    className={`pos-fila${destacado?.id === i.productoId ? ` pos-destello-${destacado.n % 2}` : ""}`}
+                  >
                     <td>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         {i.imagenUrl ? (
@@ -1023,9 +1034,14 @@ export default function Pos() {
                 )}
               </>
             )}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 4 }}>
-              <span style={{ fontWeight: 700 }}>TOTAL</span>
-              <span style={{ fontSize: 26, fontWeight: 700 }}>${total.toLocaleString("es-CO")}</span>
+            <div className="pos-total">
+              <div>
+                <span className="pos-total-etiqueta">Total a cobrar</span>
+                <span className="pos-total-items">
+                  {unidades} {unidades === 1 ? "producto" : "productos"}
+                </span>
+              </div>
+              <span key={total} className="pos-total-valor">${total.toLocaleString("es-CO")}</span>
             </div>
           </div>
 
@@ -1092,12 +1108,13 @@ export default function Pos() {
 
           {error && <p className="error-text" style={{ marginTop: 10 }}>{error}</p>}
           <button
+            className="btn-primary pos-cobrar"
             style={{ width: "100%", marginTop: 12 }}
             disabled={carrito.length === 0 || procesando || (cambio !== null && cambio < 0)}
             onClick={handleCobrarClick}
             type="button"
           >
-            {procesando ? "Procesando..." : "Cobrar e imprimir"}
+            {procesando ? "Procesando..." : carrito.length > 0 ? `Cobrar e imprimir · $${total.toLocaleString("es-CO")}` : "Cobrar e imprimir"}
           </button>
         </div>
       </div>
@@ -1249,7 +1266,7 @@ function VentaExitosaModal({ resultado, onCerrar }: { resultado: ResultadoVenta;
           </svg>
         </div>
         <h3 style={{ margin: "12px 0 2px" }}>¡Venta exitosa!</h3>
-        <p style={{ fontSize: 26, fontWeight: 700, margin: "4px 0" }}>${resultado.total.toLocaleString("es-CO")}</p>
+        <p className="venta-exitosa-total">${resultado.total.toLocaleString("es-CO")}</p>
         {resultado.metodoPago === "EFECTIVO" && resultado.cambio !== null && resultado.cambio > 0 && (
           <p style={{ fontSize: 16, fontWeight: 600, color: "var(--success)", margin: "0 0 4px" }}>
             Cambio: ${resultado.cambio.toLocaleString("es-CO")}

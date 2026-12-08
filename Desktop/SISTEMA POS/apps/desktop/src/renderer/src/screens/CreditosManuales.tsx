@@ -4,6 +4,8 @@ import { mensajeError } from "../lib/errores";
 import { usePermiso } from "../lib/store";
 import { BotonesExportar } from "../lib/BotonesExportar";
 import type { ColumnaExport } from "../lib/export";
+import { confirmar, pedirTexto } from "../lib/dialogo";
+import { Esqueleto } from "../components/Estados";
 
 type Frecuencia = "DIARIA" | "SEMANAL" | "QUINCENAL" | "MENSUAL";
 type EstadoCredito = "AL_DIA" | "PROXIMO" | "VENCIDO" | "PAGADO" | "ABANDONADO";
@@ -174,7 +176,7 @@ export default function CreditosManuales() {
   }
 
   async function noVolvioAAbonar(c: CreditoLista) {
-    const nota = window.prompt(
+    const nota = await pedirTexto(
       `Marcar el crédito #${c.numero} de ${c.clienteNombre} como abandonado (no volvió a abonar).\n` +
         `Saldo pendiente: ${pesos(c.pendiente)}. La deuda se conserva y puedes reactivarlo después.\n\n` +
         `Nota opcional (por ejemplo, el motivo):`,
@@ -194,7 +196,7 @@ export default function CreditosManuales() {
   }
 
   async function reactivar(c: CreditoLista) {
-    if (!window.confirm(`¿Reactivar el crédito #${c.numero} de ${c.clienteNombre}?`)) return;
+    if (!(await confirmar(`¿Reactivar el crédito #${c.numero} de ${c.clienteNombre}?`))) return;
     setProcesando(c.id);
     setError(null);
     try {
@@ -283,7 +285,7 @@ export default function CreditosManuales() {
 
       <div className="card">
         {cargando ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : error ? (
           <p className="error-text">{error}</p>
         ) : creditos.length === 0 ? (
@@ -557,7 +559,7 @@ function DetalleCredito({
     <div className="modal-backdrop">
       <div className="card" style={{ width: 640, maxWidth: "94vw" }}>
         {cargando || !credito ? (
-          <p className="empty-state">Cargando...</p>
+          <Esqueleto />
         ) : (
           <>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
