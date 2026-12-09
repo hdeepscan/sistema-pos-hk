@@ -20,7 +20,8 @@ const SUGERENCIAS: Record<Modo, string[]> = {
   negocio: ["¿Cuánto vendí esta semana comparado con la pasada?", "¿Qué productos se me están acabando?", "¿Quién me debe más?", "¿Qué día y a qué hora vendo más?"],
 };
 
-const OCULTO_EN = ["/pos", "/escanear"];
+// En escanear la cámara ocupa la pantalla. En el POS sale solo el ícono, para no estorbar.
+const OCULTO_EN = ["/escanear"];
 const CLAVE_GUARDADO = "centrala-asistente";
 
 function leerGuardado(): Record<Modo, Mensaje[]> {
@@ -157,7 +158,7 @@ export function Asistente() {
   return (
     <>
       {!abierto && (
-        <button type="button" className="asis-burbuja" onClick={() => setAbierto(true)} aria-label="Abrir asistente">
+        <button type="button" className={`asis-burbuja${location.pathname === "/pos" ? " compacta" : ""}`} onClick={() => setAbierto(true)} aria-label="Abrir asistente" title="Asistente CENTRALA">
           <Sparkles size={22} />
           <span className="asis-burbuja-texto">Asistente</span>
         </button>

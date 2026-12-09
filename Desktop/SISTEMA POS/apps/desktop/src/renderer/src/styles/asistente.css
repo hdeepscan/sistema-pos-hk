@@ -31,6 +31,18 @@
 .asis-burbuja:hover {
   transform: translateY(-2px) scale(1.03);
 }
+.asis-burbuja.compacta {
+  /* En el POS va abajo a la izquierda, sobre la zona de productos, lejos del panel de cobro. */
+  right: auto;
+  left: 264px;
+  bottom: 24px;
+  width: 52px;
+  padding: 0 !important;
+  justify-content: center;
+}
+.asis-burbuja.compacta .asis-burbuja-texto {
+  display: none;
+}
 .asis-burbuja::after {
   content: "";
   position: absolute;
@@ -416,6 +428,11 @@
   }
   .asis-burbuja-texto {
     display: none;
+  }
+  .asis-burbuja.compacta {
+    left: auto;
+    right: 14px;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
   .asis-panel {
     right: 0;
