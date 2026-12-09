@@ -95,6 +95,10 @@ export default function CentralaAdmin() {
   // Modal state
   const [selectedClient, setSelectedClient] = useState<Cliente | null>(null);
   const [generatedPassword, setGeneratedPassword] = useState("");
+  const [diasPrueba, setDiasPrueba] = useState(7);
+  useEffect(() => {
+    api.get("/admin/prueba-gratis").then((r) => setDiasPrueba(r.data?.dias ?? 7)).catch(() => {});
+  }, []);
   const [formData, setFormData] = useState({
     nombre: "",
     email: "",
@@ -872,9 +876,10 @@ export default function CentralaAdmin() {
                   value={formData.plan}
                   onChange={(e) => setFormData({ ...formData, plan: e.target.value })}
                 >
-                  <option value="prueba">Prueba (14 días)</option>
+                  <option value="prueba">Prueba gratis ({diasPrueba} días)</option>
                   <option value="mensual">Mensual (30 días)</option>
                   <option value="trimestral">Trimestral (90 días)</option>
+                  <option value="semestral">Semestral (180 días)</option>
                   <option value="anual">Anual (1 año)</option>
                 </select>
               </div>

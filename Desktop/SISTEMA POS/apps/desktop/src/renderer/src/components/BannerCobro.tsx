@@ -39,15 +39,27 @@ export function BannerCobro() {
     };
   }, [cargar, fechaVencimiento]);
 
-  if (!estado || estado.fase === "al_dia" || estado.fase === "sin_vencimiento") return null;
+  if (!estado || estado.fase === "sin_vencimiento") return null;
+  // En la prueba gratis el aviso se muestra todo el tiempo, para que sepa cuántos días le quedan.
+  const esPrueba = estado.plan === "TRIAL_5D" || estado.plan === "TRIAL";
+  if (estado.fase === "al_dia" && !esPrueba) return null;
   const { fase } = estado;
   const dias = estado.diasRestantes ?? 0;
-  const sePuedeCerrar = fase === "por_vencer" && dias > 3;
+  const sePuedeCerrar = (fase === "por_vencer" || fase === "al_dia") && dias > 3;
   if (sePuedeCerrar && cerradoHoy) return null;
 
   let titulo: string;
   let texto: string;
-  if (fase === "solo_lectura") {
+  if (esPrueba && fase !== "solo_lectura") {
+    if (fase === "gracia") {
+      const q = Math.max(1, estado.diasParaSoloLectura ?? 1);
+      titulo = `Tu prueba gratis terminó · ${q === 1 ? "te queda 1 día" : `te quedan ${q} días`} para elegir tu plan`;
+      texto = `Sigues vendiendo normal por ahora. Si no eliges un plan, el ${fechaCorta(estado.finGracia)} tu cuenta pasa a solo lectura. No pierdes nada de lo que cargaste.`;
+    } else {
+      titulo = dias <= 0 ? "Tu prueba gratis termina hoy" : dias === 1 ? "Tu prueba gratis termina mañana" : `Estás en tu prueba gratis · te quedan ${dias} días`;
+      texto = `Usa todo CENTRALA sin costo hasta el ${fechaCorta(estado.fechaVencimiento)}. Si eliges tu plan antes, los días que te quedan se suman.`;
+    }
+  } else if (fase === "solo_lectura") {
     titulo = "Tu cuenta está en solo lectura";
     texto = `El plan venció el ${fechaCorta(estado.fechaVencimiento)}. Puedes ver tu información, pero no puedes vender hasta renovar. Al pagar, todo vuelve al instante.`;
   } else if (fase === "gracia") {
@@ -67,12 +79,14 @@ export function BannerCobro() {
         <span>{texto}</span>
       </div>
       <div className="cobro-banner-acciones">
-        <button type="button" className="cobro-pagar" onClick={() => abrirPago(estado.linkPago)}>
-          {estado.monto ? `Pagar ${pesosCobro(estado.monto)}` : "Renovar"}
+        <button type="button" className="cobro-pagar" onClick={() => (esPrueba && fase !== "solo_lectura" ? (window.location.hash = "#/suscripcion") : abrirPago(estado.linkPago))}>
+          {esPrueba && fase !== "solo_lectura" ? "Elegir mi plan" : estado.monto ? `Pagar ${pesosCobro(estado.monto)}` : "Renovar"}
         </button>
-        <a href="#/suscripcion" className="cobro-otro-plan">
-          Cambiar de plan
-        </a>
+        {!esPrueba && (
+          <a href="#/suscripcion" className="cobro-otro-plan">
+            Cambiar de plan
+          </a>
+        )}
       </div>
       {sePuedeCerrar && (
         <button

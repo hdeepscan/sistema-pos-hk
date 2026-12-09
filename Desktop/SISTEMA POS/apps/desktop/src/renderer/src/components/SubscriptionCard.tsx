@@ -74,7 +74,7 @@ export function SubscriptionCard({ fechaVencimiento, planSuscripcion, onRenewCli
       {/* Status + Days */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
         <span style={{ fontWeight: "500", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px", opacity: 0.8 }}>
-          {isExpired ? "Vencida" : isAlmostExpired ? "Vencimiento próximo" : "Plan activo"}
+          {isExpired ? "Vencida" : planSuscripcion === "TRIAL_5D" ? "Prueba gratis" : isAlmostExpired ? "Vencimiento próximo" : "Plan activo"}
         </span>
         <span
           style={{
@@ -90,7 +90,7 @@ export function SubscriptionCard({ fechaVencimiento, planSuscripcion, onRenewCli
       {/* Plan Info */}
       <div style={{ marginBottom: "14px" }}>
         <div style={{ fontSize: "13px", fontWeight: "500" }}>
-          {planSuscripcion === "TRIAL_5D" ? "Prueba gratuita" : `Plan ${planSuscripcion || "Activo"}`}
+          {planSuscripcion === "TRIAL_5D" ? "Estás probando CENTRALA" : `Plan ${planSuscripcion || "Activo"}`}
         </div>
         <div style={{ fontSize: "12px", opacity: 0.7, marginTop: "2px" }}>
           {isExpired
@@ -122,7 +122,7 @@ export function SubscriptionCard({ fechaVencimiento, planSuscripcion, onRenewCli
           e.currentTarget.style.opacity = "1";
         }}
       >
-        {isExpired ? "Renovar ahora" : "Renovar plan"}
+        {planSuscripcion === "TRIAL_5D" ? "Elegir mi plan" : isExpired ? "Renovar ahora" : "Renovar plan"}
       </button>
     </div>
   );

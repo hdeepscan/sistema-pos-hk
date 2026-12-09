@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import { configPruebaGratis } from "../lib/prueba-gratis.js";
 import { prisma } from "../lib/prisma.js";
 import * as bcrypt from "bcrypt";
 import { construirCorreoAcceso, generarPasswordTemporal } from "../lib/email-bienvenida.js";
@@ -177,7 +178,9 @@ export default async function adminRoutes(app: FastifyInstance) {
       // Calcular fecha de vencimiento según tipo de licencia
       const hoy = new Date();
       let diasExpiracion = 30;
-      if (tipoLicencia === "prueba") diasExpiracion = 14;
+      // La prueba usa los mismos días de la prueba gratis del panel (Planes y cupones).
+      if (tipoLicencia === "prueba") diasExpiracion = (await configPruebaGratis()).dias;
+      else if (tipoLicencia === "semestral") diasExpiracion = 180;
       else if (tipoLicencia === "trimestral") diasExpiracion = 90;
       else if (tipoLicencia === "anual") diasExpiracion = 365;
 
@@ -198,7 +201,8 @@ export default async function adminRoutes(app: FastifyInstance) {
         const empresa = await tx.empresa.create({
           data: {
             nombre: nombreEmpresa,
-            estado: "activa",
+            estado: tipoLicencia === "prueba" ? "prueba" : "activa",
+            ...(tipoLicencia === "prueba" ? { pruebaGratisInicio: hoy } : {}),
             tipo_licencia: tipoLicencia,
             plan: planSuscripcion,
             planSuscripcion,
