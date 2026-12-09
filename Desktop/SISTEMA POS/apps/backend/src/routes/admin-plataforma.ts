@@ -8,6 +8,7 @@ import { diasRestantes, estadoSuscripcion, NOMBRE_PLAN } from "../lib/suscripcio
 import { avisarDueno, guardarAjuste, leerAjuste } from "../lib/plataforma.js";
 import { revisarRecordatorios } from "../lib/recordatorios.js";
 import { negocioCentrala } from "../lib/facturacion-centrala.js";
+import { configPruebaGratis, guardarConfigPruebaGratis, resumenPruebasGratis } from "../lib/prueba-gratis.js";
 
 // Herramientas del panel de CENTRALA (solo el dueño): centro de alertas, métricas del negocio,
 // clientes en riesgo, planes y cupones, anuncios, notas y etiquetas de clientes, reporte mensual
@@ -277,6 +278,12 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
       precioXUsuarioAdicional: Number(p.precioXUsuarioAdicional),
       activo: p.activo,
     }));
+  });
+
+  app.get("/prueba-gratis", guardias, async () => ({ ...(await configPruebaGratis()), resumen: await resumenPruebasGratis() }));
+  app.put("/prueba-gratis", guardias, async (request) => {
+    const b = (request.body ?? {}) as { activa?: boolean; dias?: number };
+    return guardarConfigPruebaGratis(b.activa === true, Number(b.dias));
   });
 
   app.put("/planes/:tipoPlan", guardias, async (request, reply) => {

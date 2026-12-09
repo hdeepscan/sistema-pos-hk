@@ -38,6 +38,118 @@ const PLANES_PAGOS = [
 ];
 const CUPON_VACIO = { codigo: "", descripcion: "", tipo: "PORCENTAJE", valor: "", planes: [] as string[], soloPrimerPago: false, usosMaximos: "", vence: "", activo: true };
 
+interface PruebaGratis {
+  activa: boolean;
+  dias: number;
+  resumen: {
+    total: number;
+    ultimos30: number;
+    enPrueba: number;
+    pagaron: number;
+    conversion: number | null;
+    recientes: { id: string; nombre: string; celular: string | null; inicio: string; vence: string | null; estado: "en_prueba" | "vencida" | "pago" }[];
+  };
+}
+const ESTADO_PRUEBA = { en_prueba: ["En prueba", "#dbeafe", "#1d4ed8"], vencida: ["Terminó sin pagar", "#fee2e2", "#b91c1c"], pago: ["Pagó ✓", "#dcfce7", "#15803d"] } as const;
+const ENLACE_PRUEBA = "https://centrala.up.railway.app/#/registro?plan=GRATIS";
+
+function TarjetaPruebaGratis({ ok, setError }: { ok: (t: string) => void; setError: (t: string | null) => void }) {
+  const [datos, setDatos] = useState<PruebaGratis | null>(null);
+  const [dias, setDias] = useState("7");
+  const [guardando, setGuardando] = useState(false);
+  const cargar = useCallback(async () => {
+    try {
+      const { data } = await api.get<PruebaGratis>("/admin/prueba-gratis");
+      setDatos(data);
+      setDias(String(data.dias));
+    } catch (err) {
+      setError(mensajeError(err, "No se pudo cargar la prueba gratis"));
+    }
+  }, [setError]);
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+
+  async function guardar(activa: boolean) {
+    setGuardando(true);
+    try {
+      await api.put("/admin/prueba-gratis", { activa, dias: Number(dias) || 7 });
+      ok(activa ? `Prueba gratis activa: ${Number(dias) || 7} días para negocios nuevos` : "Prueba gratis desactivada");
+      cargar();
+    } catch (err) {
+      setError(mensajeError(err, "No se pudo guardar"));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  if (!datos) return <div className="card"><h3 style={{ marginTop: 0 }}>Prueba gratis</h3><p className="ap-nota">Cargando…</p></div>;
+  const r = datos.resumen;
+  return (
+    <div className="card">
+      <div className="ap-fila-titulo">
+        <h3 style={{ margin: 0 }}>🎁 Prueba gratis para negocios nuevos</h3>
+        <span style={{ padding: "4px 12px", borderRadius: 999, fontWeight: 700, fontSize: 13, background: datos.activa ? "#dcfce7" : "#f1f5f9", color: datos.activa ? "#15803d" : "#475569" }}>
+          {datos.activa ? "Activa" : "Apagada"}
+        </span>
+      </div>
+      <p className="ap-nota">
+        Quien se registra entra sin pagar y usa todo CENTRALA durante los días que elijas. Solo aplica a correos y celulares que nunca han tenido cuenta. Al terminar, el negocio elige su plan y paga como cualquier cliente.
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", marginBottom: 14 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, fontWeight: 600, color: "#334155" }}>
+          Días de prueba
+          <input className="ap-num" inputMode="numeric" value={dias} onChange={(e) => setDias(e.target.value.replace(/\D/g, "").slice(0, 2))} />
+        </label>
+        {datos.activa ? (
+          <>
+            <button disabled={guardando} onClick={() => guardar(true)}>Guardar días</button>
+            <button className="secondary" disabled={guardando} onClick={() => guardar(false)}>Apagar prueba gratis</button>
+          </>
+        ) : (
+          <button disabled={guardando} onClick={() => guardar(true)}>Activar prueba gratis</button>
+        )}
+      </div>
+      {datos.activa && (
+        <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 12, padding: 12, marginBottom: 14, fontSize: 13 }}>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>Enlace para tus anuncios y tu página web</div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <code style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: 8, padding: "6px 10px", wordBreak: "break-all" }}>{ENLACE_PRUEBA}</code>
+            <button className="secondary" onClick={() => { navigator.clipboard?.writeText(ENLACE_PRUEBA); ok("Enlace copiado"); }}>Copiar</button>
+          </div>
+        </div>
+      )}
+      <div className="fc-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", marginBottom: 14 }}>
+        <div className="fc-dato"><div className="fc-dato-titulo">Pruebas iniciadas</div><div className="fc-dato-valor">{r.total}</div><div className="fc-dato-detalle">{r.ultimos30} en los últimos 30 días</div></div>
+        <div className="fc-dato"><div className="fc-dato-titulo">En prueba ahora</div><div className="fc-dato-valor">{r.enPrueba}</div></div>
+        <div className="fc-dato"><div className="fc-dato-titulo">Ya pagaron</div><div className="fc-dato-valor">{r.pagaron}</div></div>
+        <div className="fc-dato"><div className="fc-dato-titulo">Conversión</div><div className="fc-dato-valor">{r.conversion === null ? "—" : `${r.conversion}%`}</div><div className="fc-dato-detalle">de las pruebas que terminaron</div></div>
+      </div>
+      {r.recientes.length > 0 && (
+        <div className="ap-tabla-scroll">
+          <table className="ap-tabla">
+            <thead><tr><th>Negocio</th><th>Celular</th><th>Empezó</th><th>Vence</th><th>Estado</th></tr></thead>
+            <tbody>
+              {r.recientes.map((x) => {
+                const [txt, bg, color] = ESTADO_PRUEBA[x.estado];
+                return (
+                  <tr key={x.id}>
+                    <td><strong>{x.nombre}</strong></td>
+                    <td>{x.celular ? <a href={`https://wa.me/57${x.celular}`} target="_blank" rel="noreferrer">{x.celular}</a> : "—"}</td>
+                    <td>{fechaCorta(x.inicio)}</td>
+                    <td>{fechaCorta(x.vence)}</td>
+                    <td><span style={{ background: bg, color, padding: "2px 10px", borderRadius: 999, fontWeight: 600, fontSize: 12 }}>{txt}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminPlanes() {
   const [planes, setPlanes] = useState<Plan[] | null>(null);
   const [cupones, setCupones] = useState<Cupon[] | null>(null);
@@ -106,9 +218,11 @@ export default function AdminPlanes() {
   }
 
   return (
-    <AdminPagina titulo="Planes y cupones" descripcion="Cambia los precios de los planes y crea cupones de descuento para tus clientes.">
+    <AdminPagina titulo="Planes y cupones" descripcion="Prueba gratis, precios de los planes y cupones de descuento para tus clientes.">
       {error && <p className="error-text">{error}</p>}
       {aviso && <p className="fc-aviso" style={{ margin: "0 0 12px" }}>{aviso}</p>}
+
+      <TarjetaPruebaGratis ok={ok} setError={setError} />
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Precios de los planes</h3>

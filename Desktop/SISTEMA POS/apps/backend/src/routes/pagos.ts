@@ -11,12 +11,21 @@ import {
 } from "../controllers/checkoutController.js";
 import { webhookWompi } from "../controllers/webhookController.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
+import { configPruebaGratis, crearPruebaGratis } from "../lib/prueba-gratis.js";
 
 
 export async function rutasPagos(fastify: FastifyInstance) {
   // Rutas públicas (sin autenticación)
   fastify.get("/pagos/planes", async (request, reply) => {
     return obtenerPlanes(request, reply);
+  });
+
+  // Prueba gratis para negocios nuevos (se activa desde el panel de CENTRALA)
+  fastify.get("/pagos/prueba-gratis", async () => configPruebaGratis());
+  fastify.post("/checkout/prueba-gratis", async (request, reply) => {
+    const r = await crearPruebaGratis((request.body as any) ?? {}, request.ip);
+    if ("codigo" in r) return reply.status(r.codigo).send({ error: r.error });
+    return { success: true, email: r.email, dias: r.dias };
   });
 
   // Webhook de Wompi (público, firma validada dentro del controlador)

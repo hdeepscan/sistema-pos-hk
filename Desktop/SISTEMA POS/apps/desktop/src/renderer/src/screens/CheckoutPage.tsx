@@ -68,7 +68,9 @@ export default function CheckoutPage({ onBack, isRegistration = false }: Props) 
     api
       .get("/pagos/planes")
       .then(({ data }) => {
-        const lista: Plan[] = (data.planes as Plan[]).filter((p) => (isRegistration ? true : p.tipoPlan !== "TRIAL_5D") && INFO[p.tipoPlan]);
+        // Con la prueba gratis activa, la prueba pagada no se ofrece (la gratis se toma al registrarse).
+        const conGratis = !!data.pruebaGratis?.activa;
+        const lista: Plan[] = (data.planes as Plan[]).filter((p) => (isRegistration && !conGratis ? true : p.tipoPlan !== "TRIAL_5D") && INFO[p.tipoPlan]);
         setPlanes(lista);
         if (!lista.some((p) => p.tipoPlan === plan) && lista.length) setPlan(lista.find((p) => p.tipoPlan === "ANUAL")?.tipoPlan ?? lista[0].tipoPlan);
       })

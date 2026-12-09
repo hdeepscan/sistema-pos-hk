@@ -92,6 +92,9 @@ model Empresa {
   // Celular de contacto del dueño (se pide al registrarse)
   celular String?
 
+  // Cuándo empezó la prueba gratis (null = no entró por la prueba gratis)
+  pruebaGratisInicio DateTime?
+
   // Límite de usuarios: base es 2, incrementa al comprar usuarios adicionales ($10,000 COP c/u)
   limiteUsuarios Int @default(2)
 

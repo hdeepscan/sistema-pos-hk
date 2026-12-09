@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSesionStore } from "../lib/store";
@@ -553,6 +553,16 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
   const [adminNombre, setAdminNombre] = useState("");
   const [celular, setCelular] = useState("");
 
+  // Prueba gratis (se activa desde el panel de CENTRALA). Si el link de la web trae un plan
+  // pagado (ej. ?plan=ANUAL), se va directo a pagar; con ?plan=GRATIS o sin plan, se ofrece la prueba.
+  const [pruebaGratis, setPruebaGratis] = useState<{ activa: boolean; dias: number } | null>(null);
+  const [quierePagar, setQuierePagar] = useState(false);
+  useEffect(() => {
+    api.get("/pagos/prueba-gratis").then((r) => setPruebaGratis(r.data)).catch(() => setPruebaGratis(null));
+  }, []);
+  const planPagado = ["MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"].includes(planDeLaWeb);
+  const usarPruebaGratis = modo === "registro" && !!pruebaGratis?.activa && !planPagado && !quierePagar;
+
   const setSesion = useSesionStore((s) => s.setSesion);
   const setRegistroDatos = useSesionStore((s) => s.setRegistroDatos);
   const usuario = useSesionStore((s) => s.usuario);
@@ -690,6 +700,22 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
       return;
     }
 
+    if (usarPruebaGratis) {
+      setCargando(true);
+      try {
+        const correo = email.trim().toLowerCase();
+        await api.post("/checkout/prueba-gratis", { email: correo, nombre: adminNombre, empresaNombre, password, celular: digitosCelular });
+        const { data } = await api.post("/auth/login", { email: correo, password });
+        await aplicarSesion(data);
+        navigate("/");
+      } catch (err: any) {
+        setError(mensajeError(err, "No se pudo crear la prueba gratis"));
+      } finally {
+        setCargando(false);
+      }
+      return;
+    }
+
     // La cuenta se crea solo cuando Wompi confirma el pago (ver webhookController)
     setRegistroDatos({
       empresaNombre,
@@ -698,7 +724,7 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
       adminPassword: password,
       celular: digitosCelular,
     });
-    navigate("/checkout", { state: planDeLaWeb ? { plan: planDeLaWeb } : undefined });
+    navigate("/checkout", { state: planPagado ? { plan: planDeLaWeb } : undefined });
   }
 
   return (
@@ -730,7 +756,14 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
               fontSize: "13px",
               color: "#0369a1"
             }}>
-              En el siguiente paso eliges tu plan • Pago seguro con Wompi
+              {usarPruebaGratis ? (
+                <>
+                  <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}>🎁 Prueba gratis por {pruebaGratis?.dias} días</div>
+                  Sin tarjeta y sin compromiso. Al final eliges si sigues.
+                </>
+              ) : (
+                <>En el siguiente paso eliges tu plan • Pago seguro con Wompi</>
+              )}
             </div>
           )}
 
@@ -953,9 +986,20 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
                     ? "Acceder"
                     : modo === "forgot-password"
                       ? "Enviar Enlace"
-                      : "Crear cuenta y elegir plan"}
+                      : usarPruebaGratis
+                        ? `Empezar mis ${pruebaGratis?.dias} días gratis`
+                        : "Crear cuenta y elegir plan"}
               </span>
             </button>
+            {modo === "registro" && pruebaGratis?.activa && !planPagado && (
+              <button
+                type="button"
+                onClick={() => setQuierePagar(!quierePagar)}
+                style={{ background: "none", border: "none", boxShadow: "none", color: "#3B82F6", fontSize: 13, cursor: "pointer", padding: 4, marginTop: 4 }}
+              >
+                {quierePagar ? `Mejor quiero la prueba gratis de ${pruebaGratis.dias} días` : "Prefiero elegir un plan y pagar ahora"}
+              </button>
+            )}
           </form>
 
           {modo === "login" && (

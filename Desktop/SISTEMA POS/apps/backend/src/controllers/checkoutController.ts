@@ -8,6 +8,7 @@ import { validarCupon } from "../lib/cupones.js";
 import { wompiService } from "../services/wompiService.js";
 import { crearLicenciaPagada, registrarPago } from "../services/licenseService.js";
 import { hashPassword } from "../lib/password.js";
+import { configPruebaGratis } from "../lib/prueba-gratis.js";
 import { permisosEfectivos } from "../middleware/authMiddleware.js";
 import { PERMISOS, PERMISOS_POR_ROL } from "@sistema-pos/shared";
 import { validarCorreoNuevo } from "../lib/correos.js";
@@ -40,6 +41,7 @@ export async function obtenerPlanes(
 
     return reply.send({
       success: true,
+      pruebaGratis: await configPruebaGratis(),
       planes: planes.map((p) => ({
         tipoPlan: p.tipoPlan,
         precio: Number(p.precio),
