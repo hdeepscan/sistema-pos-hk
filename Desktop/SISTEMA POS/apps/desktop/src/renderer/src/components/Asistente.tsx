@@ -21,6 +21,29 @@ const SUGERENCIAS: Record<Modo, string[]> = {
 };
 
 // En escanear la cámara ocupa la pantalla. En el POS sale solo el ícono, para no estorbar.
+// Pantallas a las que el asistente puede llevar (igual que la lista del servidor).
+const PANTALLAS: Record<string, string> = {
+  "/pos": "Punto de venta", "/ventas": "Ventas", "/caja": "Caja", "/notificaciones": "Notificaciones",
+  "/productos": "Productos", "/escanear": "Escanear y cargar", "/colecciones": "Colecciones", "/clientes": "Clientes",
+  "/creditos": "Créditos", "/mensajes": "Mensajes", "/facturacion": "Factura electrónica", "/cotizaciones": "Cotizaciones",
+  "/proveedores": "Proveedores", "/calendario": "Calendario", "/administracion": "Administración", "/nomina": "Nómina",
+  "/gastos": "Gastos y costos", "/contabilidad": "Contabilidad", "/conciliacion": "Conciliación",
+  "/cuentas-bancarias": "Cuentas bancarias", "/reportes": "Reportes", "/usuarios": "Usuarios", "/auditoria": "Auditoría",
+  "/configuracion": "Configuración", "/plantilla-recibo": "Plantilla del recibo", "/backups": "Copias de seguridad",
+  "/shopify": "Shopify", "/meta-ads": "Meta Ads", "/perfil": "Mi perfil", "/suscripcion": "Mi plan",
+};
+const sinTildes = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+// La IA a veces escribe mal la ruta: se corrige por la ruta o por el nombre de la pantalla.
+function rutaValida(ruta: string, nombre: string): string | null {
+  const r = ruta.trim().toLowerCase().replace(/^#/, "").replace(/\/+$/, "") || "/";
+  if (PANTALLAS[r]) return r;
+  const n = sinTildes(nombre);
+  for (const [k, v] of Object.entries(PANTALLAS)) if (sinTildes(v) === n) return k;
+  for (const [k, v] of Object.entries(PANTALLAS)) if (n.includes(sinTildes(v)) || sinTildes(v).includes(n)) return k;
+  return null;
+}
+
 const OCULTO_EN = ["/escanear"];
 const CLAVE_GUARDADO = "centrala-asistente";
 
@@ -46,8 +69,9 @@ function enLinea(texto: string): ReactNode[] {
 
 function Respuesta({ texto, onIr }: { texto: string; onIr: (ruta: string) => void }) {
   const enlaces: { ruta: string; nombre: string }[] = [];
-  const limpio = texto.replace(/\[\[(\/[a-z0-9/-]*)\|([^\]]{1,40})\]\]/gi, (_, ruta: string, nombre: string) => {
-    if (!enlaces.some((e) => e.ruta === ruta)) enlaces.push({ ruta, nombre });
+  const limpio = texto.replace(/\[\[\s*(#?\/?[a-z0-9/_-]*)\s*\|\s*([^\]]{1,40}?)\s*\]\]/gi, (_, ruta: string, nombre: string) => {
+    const destino = rutaValida(ruta, nombre);
+    if (destino && !enlaces.some((e) => e.ruta === destino)) enlaces.push({ ruta: destino, nombre });
     return `**${nombre}**`;
   });
   // Una línea que solo tenía el enlace no se repite: ya sale como botón.
@@ -151,8 +175,9 @@ export function Asistente() {
   }
 
   function irA(ruta: string) {
-    navigate(ruta);
-    if (window.innerWidth < 720) setAbierto(false);
+    // Se cierra el chat para que se vea la pantalla (también si ya estabas en ella).
+    setAbierto(false);
+    if (location.pathname !== ruta) navigate(ruta);
   }
 
   return (
