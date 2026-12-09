@@ -147,9 +147,22 @@ async function preguntarGemini(mensajes: MensajeChat[]) {
   let ultimoEstado = 0;
   let ultimoDetalle = "";
   for (const modelo of [...new Set(modelos)]) {
-    let resp = await llamarGemini(modelo, clave, cuerpo, false);
-    // Algunas llaves solo funcionan enviadas en la dirección.
-    if (resp.status === 401 || resp.status === 403) resp = await llamarGemini(modelo, clave, cuerpo, true);
+    let resp: Response;
+    try {
+      resp = await llamarGemini(modelo, clave, cuerpo, false);
+      // Algunas llaves solo funcionan enviadas en la dirección.
+      if (resp.status === 401 || resp.status === 403) resp = await llamarGemini(modelo, clave, cuerpo, true);
+      // Saturado por un momento: un reintento corto antes de pasar a otro modelo.
+      if (resp.status === 503 || resp.status === 500) {
+        await new Promise((r) => setTimeout(r, 1200));
+        resp = await llamarGemini(modelo, clave, cuerpo, false);
+      }
+    } catch (err) {
+      console.error(`[asistente] Gemini (${modelo}) sin respuesta:`, err);
+      ultimoEstado = 0;
+      ultimoDetalle = "";
+      continue;
+    }
     if (resp.ok) {
       modeloGeminiBueno = modelo;
       const datos: any = await resp.json();
@@ -167,7 +180,8 @@ async function preguntarGemini(mensajes: MensajeChat[]) {
     ultimoEstado = resp.status;
     ultimoDetalle = (await resp.text().catch(() => "")).slice(0, 600);
     console.error(`[asistente] Gemini (${modelo}) respondió ${resp.status}: ${ultimoDetalle}`);
-    if (resp.status !== 404) break; // Solo se prueba otro modelo cuando el modelo no existe.
+    // Se prueba otro modelo cuando este no existe o Google lo tiene saturado.
+    if (![404, 500, 503, 504].includes(resp.status)) break;
   }
 
   const d = ultimoDetalle.toLowerCase();
@@ -181,6 +195,8 @@ async function preguntarGemini(mensajes: MensajeChat[]) {
   if (ultimoEstado === 403)
     throw new ErrorAsistente("Google rechazó la llave de Gemini (sin permiso). Revisa que sea una llave de Google AI Studio.", 503);
   if (ultimoEstado === 404) throw new ErrorAsistente("Google no encontró un modelo de Gemini disponible para esta llave.", 503);
+  if (ultimoEstado === 503 || ultimoEstado === 500 || ultimoEstado === 0)
+    throw new ErrorAsistente("Los servidores gratis de Google están saturados en este momento. Intenta de nuevo en unos minutos.", 503);
   throw new ErrorAsistente(`La ayuda no está disponible en este momento (Google respondió ${ultimoEstado || "sin respuesta"}). Intenta más tarde.`);
 }
 
