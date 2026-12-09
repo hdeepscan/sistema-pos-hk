@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Landmark, TrendingDown, Users } from "lucide-react";
+import { ArrowRightLeft, BookOpen, Landmark, TrendingDown, Users } from "lucide-react";
 import { api } from "../lib/api";
 import { usePermiso } from "../lib/store";
 
@@ -53,7 +53,14 @@ export default function Administracion() {
       ruta: "/contabilidad",
       icono: <BookOpen size={26} />,
       titulo: "Contabilidad",
-      texto: "Cuentas contables, asientos y estados.",
+      texto: "Se hace sola con cada venta, gasto y compra: diario, mayor, balance y estado de resultados.",
+      dato: null,
+    },
+    puedeContabilidad && {
+      ruta: "/conciliacion",
+      icono: <ArrowRightLeft size={26} />,
+      titulo: "Conciliación bancaria",
+      texto: "Sube el extracto del banco o del datáfono y CENTRALA lo cruza solo.",
       dato: null,
     },
     {

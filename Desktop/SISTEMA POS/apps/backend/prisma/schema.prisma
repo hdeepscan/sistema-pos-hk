@@ -147,6 +147,13 @@ model Empresa {
   shopifyWebhookEvents   ShopifyWebhookEvent[]
   cuentasContables       CuentaContable[]
   asientosContables      AsientoContable[]
+  extractosBancarios     ExtractoBancario[]
+  movimientosBancarios   MovimientoBancario[]
+  reglasConciliacion     ReglaConciliacion[]
+  cierresConciliacion    CierreConciliacion[]
+  // Fecha desde la que CENTRALA lleva la contabilidad automatica (se fija la
+  // primera vez que se abre Contabilidad o Conciliacion).
+  contabilidadDesde      DateTime?
   cotizaciones           Cotizacion[]
   licencia               Licencia?
 
@@ -681,7 +688,10 @@ model CuentaBancaria {
   activa       Boolean  @default(true)
   creadoEn     DateTime @default(now())
 
-  ventas Venta[]
+  ventas      Venta[]
+  extractos   ExtractoBancario[]
+  movimientos MovimientoBancario[]
+  cierres     CierreConciliacion[]
 
   @@index([empresaId])
   @@map("cuentas_bancarias")
@@ -987,16 +997,20 @@ enum EstadoAsiento {
 
 // Plan de cuentas
 model CuentaContable {
-  id            String             @id @default(uuid())
-  empresaId     String
-  empresa       Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
-  codigo        String // Ej: "1-1-1-001" o "110"
-  nombre        String // Ej: "Caja"
-  tipo          TipoCuentaContable
-  descripcion   String?
-  activa        Boolean            @default(true)
-  creadoEn      DateTime           @default(now())
-  actualizadoEn DateTime           @updatedAt
+  id               String             @id @default(uuid())
+  empresaId        String
+  empresa          Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  codigo           String // Ej: "1-1-1-001" o "110"
+  nombre           String // Ej: "Caja"
+  tipo             TipoCuentaContable
+  descripcion      String?
+  activa           Boolean            @default(true)
+  creadoEn         DateTime           @default(now())
+  actualizadoEn    DateTime           @updatedAt
+  // Subcuenta de bancos ligada a una CuentaBancaria de CENTRALA.
+  cuentaBancariaId String?
+  // Cuenta del plan basico que crea CENTRALA (no se puede borrar).
+  sistema          Boolean            @default(false)
 
   asientos LineaAsiento[]
 
@@ -1019,9 +1033,17 @@ model AsientoContable {
   creadoEn        DateTime      @default(now())
   actualizadoEn   DateTime      @updatedAt
   contabilizadoEn DateTime?
+  // Asientos automaticos: de que operacion salen (VENTA, GASTO, COMPRA, ...),
+  // su id y una huella para saber si cambiaron. Null en asientos manuales.
+  origen          String?
+  origenId        String?
+  huella          String?
+  // Medio de pago de la operacion (EFECTIVO, TARJETA, ...) para conciliar.
+  medio           String?
 
   lineas LineaAsiento[]
 
+  @@unique([empresaId, origen, origenId])
   @@index([empresaId, fecha])
   @@index([empresaId, estado])
   @@index([referencia])
@@ -1039,6 +1061,8 @@ model LineaAsiento {
   debe        Decimal         @default(0)
   haber       Decimal         @default(0)
   orden       Int             @default(0) // Orden en el asiento
+
+  conciliacion ConciliacionLinea?
 
   @@index([asientoId])
   @@index([cuentaId])
@@ -1813,4 +1837,109 @@ model ConfigPlataforma {
   actualizado DateTime @updatedAt
 
   @@map("config_plataforma")
+}
+
+// ===== CONCILIACION BANCARIA =====
+
+// Un archivo de extracto (Excel/CSV) cargado para una cuenta bancaria.
+model ExtractoBancario {
+  id               String         @id @default(uuid())
+  empresaId        String
+  empresa          Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cuentaBancariaId String
+  cuentaBancaria   CuentaBancaria @relation(fields: [cuentaBancariaId], references: [id], onDelete: Cascade)
+  nombreArchivo    String
+  formato          String? // Banco o pasarela elegido al cargar (Bancolombia, Bold, ...)
+  fechaDesde       DateTime?
+  fechaHasta       DateTime?
+  saldoFinal       Decimal?       @db.Decimal(14, 2)
+  nuevos           Int            @default(0)
+  repetidos        Int            @default(0)
+  creadoEn         DateTime       @default(now())
+
+  movimientos MovimientoBancario[]
+
+  @@index([empresaId, cuentaBancariaId])
+  @@map("extractos_bancarios")
+}
+
+// Cada linea del extracto. valor > 0 entra plata, valor < 0 sale.
+model MovimientoBancario {
+  id               String            @id @default(uuid())
+  empresaId        String
+  empresa          Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cuentaBancariaId String
+  cuentaBancaria   CuentaBancaria    @relation(fields: [cuentaBancariaId], references: [id], onDelete: Cascade)
+  extractoId       String?
+  extracto         ExtractoBancario? @relation(fields: [extractoId], references: [id], onDelete: SetNull)
+  fecha            DateTime
+  descripcion      String
+  referencia       String?
+  valor            Decimal           @db.Decimal(14, 2)
+  saldo            Decimal?          @db.Decimal(14, 2)
+  // Para no cargar dos veces la misma linea.
+  huella           String
+  estado           String            @default("PENDIENTE") // PENDIENTE, CONCILIADO, IGNORADO
+  metodo           String? // AUTO, SUGERIDA, MANUAL, REGLA
+  confianza        Int?
+  // Sugerencia del motor (JSON): { lineaIds, confianza, metodo, comision, explicacion }
+  sugerencia       String?
+  conciliadoEn     DateTime?
+  creadoEn         DateTime          @default(now())
+
+  lineas ConciliacionLinea[]
+
+  @@unique([cuentaBancariaId, huella])
+  @@index([empresaId, cuentaBancariaId, fecha])
+  @@index([empresaId, estado])
+  @@map("movimientos_bancarios")
+}
+
+// Enlace entre un movimiento del banco y las lineas contables que lo explican.
+model ConciliacionLinea {
+  id           String             @id @default(uuid())
+  movimientoId String
+  movimiento   MovimientoBancario @relation(fields: [movimientoId], references: [id], onDelete: Cascade)
+  lineaId      String             @unique
+  linea        LineaAsiento       @relation(fields: [lineaId], references: [id], onDelete: Cascade)
+  creadoEn     DateTime           @default(now())
+
+  @@index([movimientoId])
+  @@map("conciliacion_lineas")
+}
+
+// "Si el extracto dice X, va a la cuenta Y" (4x1000, cuota de manejo, ...).
+model ReglaConciliacion {
+  id           String   @id @default(uuid())
+  empresaId    String
+  empresa      Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  nombre       String
+  patron       String // palabras separadas por |
+  sentido      String   @default("CARGO") // CARGO (sale plata), ABONO (entra), AMBOS
+  cuentaCodigo String
+  activa       Boolean  @default(true)
+  sistema      Boolean  @default(false)
+  usos         Int      @default(0)
+  creadoEn     DateTime @default(now())
+
+  @@index([empresaId])
+  @@map("reglas_conciliacion")
+}
+
+// Mes conciliado y cerrado para una cuenta bancaria.
+model CierreConciliacion {
+  id               String         @id @default(uuid())
+  empresaId        String
+  empresa          Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cuentaBancariaId String
+  cuentaBancaria   CuentaBancaria @relation(fields: [cuentaBancariaId], references: [id], onDelete: Cascade)
+  mes              String // "2026-11"
+  saldoExtracto    Decimal        @db.Decimal(14, 2)
+  saldoLibros      Decimal        @db.Decimal(14, 2)
+  diferencia       Decimal        @db.Decimal(14, 2)
+  usuarioId        String?
+  creadoEn         DateTime       @default(now())
+
+  @@unique([cuentaBancariaId, mes])
+  @@map("cierres_conciliacion")
 }

@@ -31,6 +31,7 @@ import {
   Truck,
   TrendingDown,
   Landmark,
+  ArrowRightLeft,
   Calendar,
   BarChart3,
   UserCog,
@@ -82,7 +83,7 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
   // El grupo Administración queda abierto si se está en una de sus pantallas.
   const rutaActual = typeof window !== "undefined" ? window.location.hash : "";
   const [adminAbierto, setAdminAbierto] = useState(() =>
-    /#\/(administracion|nomina|gastos|contabilidad|cuentas-bancarias)/.test(rutaActual)
+    /#\/(administracion|nomina|gastos|contabilidad|conciliacion|cuentas-bancarias)/.test(rutaActual)
   );
   const [mensajesNoLeidos, setMensajesNoLeidos] = useState(0);
   const sucursalActiva = sucursales.find((s) => s.id === sucursalActivaId);
@@ -98,7 +99,7 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
   const navigate = useNavigate();
   const location = useLocation();
   useEffect(() => {
-    if (/^\/(administracion|nomina|gastos|contabilidad|cuentas-bancarias)/.test(location.pathname)) setAdminAbierto(true);
+    if (/^\/(administracion|nomina|gastos|contabilidad|conciliacion|cuentas-bancarias)/.test(location.pathname)) setAdminAbierto(true);
   }, [location.pathname]);
   // Celular: el mismo menú lateral se abre como cajón desde la izquierda.
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -460,6 +461,12 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
                 <NavLink to="/contabilidad" className="flex items-center gap-3">
                   <BookOpen size={18} className="flex-shrink-0" />
                   <span>Contabilidad</span>
+                </NavLink>
+              )}
+              {puedeVerContabilidad && (
+                <NavLink to="/conciliacion" className="flex items-center gap-3">
+                  <ArrowRightLeft size={18} className="flex-shrink-0" />
+                  <span>Conciliación</span>
                 </NavLink>
               )}
               <NavLink to="/cuentas-bancarias" data-module="cuentas" className="flex items-center gap-3">

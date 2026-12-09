@@ -91,3 +91,15 @@ export async function exportarExcelHojas(
     contenidoBase64: bufferABase64(arrayBuffer),
   });
 }
+
+// Libro de Excel con varias hojas (los números quedan como números).
+export async function exportarLibroExcel(nombreArchivo: string, hojas: { nombre: string; filas: (string | number | null)[][]; anchos?: number[] }[]) {
+  const libro = XLSX.utils.book_new();
+  for (const h of hojas) {
+    const hoja = XLSX.utils.aoa_to_sheet(h.filas);
+    if (h.anchos) hoja["!cols"] = h.anchos.map((wch) => ({ wch }));
+    XLSX.utils.book_append_sheet(libro, hoja, h.nombre.slice(0, 31));
+  }
+  const arrayBuffer = XLSX.write(libro, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  await electronAPI.guardarArchivo({ nombreSugerido: `${nombreArchivo}.xlsx`, contenidoBase64: bufferABase64(arrayBuffer) });
+}

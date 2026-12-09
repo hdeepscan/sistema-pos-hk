@@ -461,6 +461,10 @@ export const CrearGastoSchema = z.object({
   categoria: z.string().min(1),
   descripcion: z.string().optional(),
   monto: z.number().positive(),
+  // COSTO (insumos, fletes...) o GASTO (arriendo, nomina...).
+  clasificacion: z.enum(["COSTO", "GASTO"]).optional(),
+  // Como se pago: define si sale de la caja o de un banco en la contabilidad.
+  metodoPago: z.enum(["EFECTIVO", "TARJETA", "TRANSFERENCIA", "BANCO"]).optional(),
 });
 export type CrearGastoInput = z.infer<typeof CrearGastoSchema>;
 
