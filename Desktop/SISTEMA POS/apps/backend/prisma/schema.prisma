@@ -1043,7 +1043,7 @@ model AsientoContable {
 
   lineas LineaAsiento[]
 
-  @@unique([empresaId, origen, origenId])
+  @@index([empresaId, origen, origenId])
   @@index([empresaId, fecha])
   @@index([empresaId, estado])
   @@index([referencia])
