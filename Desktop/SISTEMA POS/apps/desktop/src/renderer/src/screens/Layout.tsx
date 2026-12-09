@@ -13,6 +13,7 @@ import { InstalarAppBanner } from "../components/InstalarAppBanner";
 import { ToastContainer } from "../components/ToastContainer";
 import { AvisosMensajes } from "../components/AvisosMensajes";
 import { BotonSoporte } from "../components/soporte/SoporteCliente";
+import { Asistente } from "../components/Asistente";
 import { AnunciosBanner } from "../components/AnunciosBanner";
 import { renovarPushSiHayPermiso } from "../lib/push";
 import { SubscriptionCard } from "../components/SubscriptionCard";
@@ -260,6 +261,7 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
       <div className="app-shell">
         {/* Toast Container - Notificaciones Globales */}
         <ToastContainer />
+        {!usuario?.esSuperAdmin && <Asistente />}
         <AvisosMensajes activo={puedeAtenderMensajes} />
 
       {/* Celular: barra superior con menú, marca y notificaciones */}

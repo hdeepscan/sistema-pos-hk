@@ -29,7 +29,7 @@ interface CreditoCalculado {
 // Calcula, para cada venta a credito de la empresa, cuanto queda pendiente.
 // Los abonos de un cliente se aplican primero a sus creditos mas antiguos
 // (FIFO), igual que el saldo agregado que ya se muestra en Clientes.
-async function calcularCreditos(empresaId: string): Promise<CreditoCalculado[]> {
+export async function calcularCreditos(empresaId: string): Promise<CreditoCalculado[]> {
   const [ventas, abonosPorCliente] = await Promise.all([
     prisma.venta.findMany({
       where: { empresaId, metodoPago: "CREDITO" },

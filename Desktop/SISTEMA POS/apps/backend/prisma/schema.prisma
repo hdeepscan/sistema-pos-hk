@@ -1943,3 +1943,20 @@ model CierreConciliacion {
   @@unique([cuentaBancariaId, mes])
   @@map("cierres_conciliacion")
 }
+
+// Uso diario del asistente de chat, por negocio y modo ("AYUDA" con Gemini, "NEGOCIO" con Claude).
+// Sirve para el límite de preguntas por día y para ver el costo en el panel.
+model UsoAsistente {
+  id             String   @id @default(uuid())
+  empresaId      String
+  fecha          String // YYYY-MM-DD en hora de Colombia
+  modo           String
+  preguntas      Int      @default(0)
+  tokensEntrada  Int      @default(0)
+  tokensSalida   Int      @default(0)
+  actualizadoEn  DateTime @updatedAt
+
+  @@unique([empresaId, fecha, modo])
+  @@index([fecha])
+  @@map("uso_asistente")
+}

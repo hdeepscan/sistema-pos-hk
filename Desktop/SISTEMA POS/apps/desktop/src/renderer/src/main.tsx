@@ -10,6 +10,7 @@ import "./styles/mobile.css";
 import "./styles/tema-web.css";
 import "./styles/pulido.css";
 import "./styles/contable.css";
+import "./styles/asistente.css";
 import "./styles/cursor-pro.css";
 import { registrarPWA } from "./lib/pwa";
 import { activarCursorPro } from "./lib/cursor-pro";
