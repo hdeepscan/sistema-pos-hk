@@ -8,9 +8,8 @@
 
 .asis-burbuja {
   position: fixed;
-  /* A la izquierda del botón redondo de "Vista" (abajo a la derecha). */
-  right: 104px;
-  bottom: 34px;
+  right: 28px;
+  bottom: 28px;
   z-index: 998;
   display: flex;
   align-items: center;
