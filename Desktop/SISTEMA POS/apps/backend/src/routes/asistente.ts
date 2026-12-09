@@ -18,7 +18,6 @@ const LIMITE_DIA: Record<Modo, number> = {
   AYUDA: Number(process.env.ASISTENTE_LIMITE_AYUDA ?? 40),
   NEGOCIO: Number(process.env.ASISTENTE_LIMITE_NEGOCIO ?? 15),
 };
-const MODELO_GEMINI = process.env.GEMINI_MODELO || "gemini-2.5-flash";
 const MODELO_NEGOCIO = process.env.ASISTENTE_MODELO || "claude-opus-5-5";
 
 // Busca la clave aunque el nombre de la variable tenga espacios, minúsculas o guiones,
@@ -114,39 +113,75 @@ class ErrorAsistente extends Error {
   }
 }
 
+// Si un modelo no existe (Google los retira con el tiempo), se prueba el siguiente.
+const MODELOS_GEMINI = [
+  ...(process.env.GEMINI_MODELO ? [process.env.GEMINI_MODELO.trim()] : []),
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+  "gemini-flash-lite-latest",
+  "gemini-2.5-flash-lite",
+];
+let modeloGeminiBueno: string | null = null;
+
+async function llamarGemini(modelo: string, clave: string, cuerpo: string, claveEnUrl: boolean) {
+  const base = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com";
+  const url = `${base}/v1beta/models/${encodeURIComponent(modelo)}:generateContent${claveEnUrl ? `?key=${encodeURIComponent(clave)}` : ""}`;
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(claveEnUrl ? {} : { "x-goog-api-key": clave }) },
+    body: cuerpo,
+    signal: AbortSignal.timeout(45_000),
+  });
+}
+
 async function preguntarGemini(mensajes: MensajeChat[]) {
   const clave = claveGemini();
   if (!clave) throw new ErrorAsistente("La ayuda todavía no está activada en este servidor.", 503);
-  const resp = await fetch(
-    `${process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(MODELO_GEMINI)}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SISTEMA_AYUDA }] },
-        contents: mensajes.map((m) => ({ role: m.rol === "usuario" ? "user" : "model", parts: [{ text: m.texto }] })),
-        generationConfig: { maxOutputTokens: 1500, temperature: 0.3 },
-      }),
-      signal: AbortSignal.timeout(45_000),
+  const cuerpo = JSON.stringify({
+    systemInstruction: { parts: [{ text: SISTEMA_AYUDA }] },
+    contents: mensajes.map((m) => ({ role: m.rol === "usuario" ? "user" : "model", parts: [{ text: m.texto }] })),
+    generationConfig: { maxOutputTokens: 1500, temperature: 0.3 },
+  });
+
+  const modelos = modeloGeminiBueno ? [modeloGeminiBueno, ...MODELOS_GEMINI.filter((m) => m !== modeloGeminiBueno)] : MODELOS_GEMINI;
+  let ultimoEstado = 0;
+  let ultimoDetalle = "";
+  for (const modelo of [...new Set(modelos)]) {
+    let resp = await llamarGemini(modelo, clave, cuerpo, false);
+    // Algunas llaves solo funcionan enviadas en la dirección.
+    if (resp.status === 401 || resp.status === 403) resp = await llamarGemini(modelo, clave, cuerpo, true);
+    if (resp.ok) {
+      modeloGeminiBueno = modelo;
+      const datos: any = await resp.json();
+      const texto = (datos?.candidates?.[0]?.content?.parts ?? [])
+        .map((p: any) => (typeof p?.text === "string" ? p.text : ""))
+        .join("")
+        .trim();
+      if (!texto) throw new ErrorAsistente("No pude armar una respuesta. Intenta escribir la pregunta de otra forma.");
+      return {
+        texto,
+        entrada: Number(datos?.usageMetadata?.promptTokenCount ?? 0),
+        salida: Number(datos?.usageMetadata?.candidatesTokenCount ?? 0),
+      };
     }
-  );
-  if (resp.status === 429) throw new ErrorAsistente("La ayuda está muy ocupada en este momento. Intenta de nuevo en un minuto.", 429);
-  if (!resp.ok) {
-    const detalle = await resp.text().catch(() => "");
-    console.error(`[asistente] Gemini respondió ${resp.status}: ${detalle.slice(0, 500)}`);
-    throw new ErrorAsistente("La ayuda no está disponible en este momento. Intenta más tarde.");
+    ultimoEstado = resp.status;
+    ultimoDetalle = (await resp.text().catch(() => "")).slice(0, 600);
+    console.error(`[asistente] Gemini (${modelo}) respondió ${resp.status}: ${ultimoDetalle}`);
+    if (resp.status !== 404) break; // Solo se prueba otro modelo cuando el modelo no existe.
   }
-  const datos: any = await resp.json();
-  const texto = (datos?.candidates?.[0]?.content?.parts ?? [])
-    .map((p: any) => (typeof p?.text === "string" ? p.text : ""))
-    .join("")
-    .trim();
-  if (!texto) throw new ErrorAsistente("No pude armar una respuesta. Intenta escribir la pregunta de otra forma.");
-  return {
-    texto,
-    entrada: Number(datos?.usageMetadata?.promptTokenCount ?? 0),
-    salida: Number(datos?.usageMetadata?.candidatesTokenCount ?? 0),
-  };
+
+  const d = ultimoDetalle.toLowerCase();
+  if (ultimoEstado === 429) throw new ErrorAsistente("La ayuda llegó al límite gratis de Google por ahora. Intenta de nuevo en un rato.", 429);
+  if (d.includes("api_key_invalid") || d.includes("api key not valid") || d.includes("api key expired") || ultimoEstado === 401)
+    throw new ErrorAsistente("La llave de Google (Gemini) no es válida. Hay que crear una nueva en Google AI Studio y ponerla en el servidor.", 503);
+  if (d.includes("location is not supported") || d.includes("user location"))
+    throw new ErrorAsistente("Google no permite usar Gemini gratis desde la ubicación del servidor.", 503);
+  if (d.includes("has not been used") || d.includes("is disabled") || d.includes("service_disabled"))
+    throw new ErrorAsistente("La llave de Google existe, pero el servicio de Gemini no está activado en ese proyecto de Google.", 503);
+  if (ultimoEstado === 403)
+    throw new ErrorAsistente("Google rechazó la llave de Gemini (sin permiso). Revisa que sea una llave de Google AI Studio.", 503);
+  if (ultimoEstado === 404) throw new ErrorAsistente("Google no encontró un modelo de Gemini disponible para esta llave.", 503);
+  throw new ErrorAsistente(`La ayuda no está disponible en este momento (Google respondió ${ultimoEstado || "sin respuesta"}). Intenta más tarde.`);
 }
 
 let clienteClaude: Anthropic | null = null;
