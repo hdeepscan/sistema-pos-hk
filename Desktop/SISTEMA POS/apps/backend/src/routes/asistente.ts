@@ -20,6 +20,26 @@ const LIMITE_DIA: Record<Modo, number> = {
 };
 const MODELO_GEMINI = process.env.GEMINI_MODELO || "gemini-2.5-flash";
 const MODELO_NEGOCIO = process.env.ASISTENTE_MODELO || "claude-opus-5-5";
+
+// Busca la clave aunque el nombre de la variable tenga espacios, minúsculas o guiones,
+// y limpia comillas o espacios pegados al valor (errores comunes al copiar en Railway).
+function buscarClave(nombres: string[]): string | undefined {
+  const buscados = new Set(nombres);
+  for (const [nombre, valor] of Object.entries(process.env)) {
+    const normal = nombre.trim().toUpperCase().replace(/[\s-]+/g, "_");
+    if (!buscados.has(normal) || !valor) continue;
+    const limpio = valor.trim().replace(/^["'](.*)["']$/, "$1").trim();
+    if (limpio) return limpio;
+  }
+  return undefined;
+}
+const claveGemini = () => buscarClave(["GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY", "GOOGLE_GEMINI_API_KEY", "GOOGLE_AI_API_KEY"]);
+const claveAnthropic = () => buscarClave(["ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "ANTHROPIC_KEY"]);
+
+console.log(
+  `[asistente] Ayuda (Gemini): ${claveGemini() ? "activa" : "SIN CLAVE"} · Mi negocio (Claude): ${claveAnthropic() ? "activa" : "SIN CLAVE"}`
+);
+
 const MAX_MENSAJES = 12;
 const MAX_TEXTO = 1500;
 
@@ -95,7 +115,7 @@ class ErrorAsistente extends Error {
 }
 
 async function preguntarGemini(mensajes: MensajeChat[]) {
-  const clave = process.env.GEMINI_API_KEY;
+  const clave = claveGemini();
   if (!clave) throw new ErrorAsistente("La ayuda todavía no está activada en este servidor.", 503);
   const resp = await fetch(
     `${process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(MODELO_GEMINI)}:generateContent`,
@@ -132,8 +152,9 @@ async function preguntarGemini(mensajes: MensajeChat[]) {
 let clienteClaude: Anthropic | null = null;
 
 async function preguntarClaude(mensajes: MensajeChat[], contexto: string, empresaId: string) {
-  if (!process.env.ANTHROPIC_API_KEY) throw new ErrorAsistente("Las preguntas sobre tu negocio todavía no están activadas en este servidor.", 503);
-  clienteClaude ??= new Anthropic({ timeout: 90_000, maxRetries: 2 });
+  const claveClaude = claveAnthropic();
+  if (!claveClaude) throw new ErrorAsistente("Las preguntas sobre tu negocio todavía no están activadas en este servidor.", 503);
+  clienteClaude ??= new Anthropic({ apiKey: claveClaude, timeout: 90_000, maxRetries: 2 });
 
   const historial: Anthropic.Beta.BetaMessageParam[] = mensajes.map((m) => ({
     role: m.rol === "usuario" ? "user" : "assistant",
@@ -218,12 +239,12 @@ export async function asistenteRoutes(app: FastifyInstance) {
     const usados = await usoDeHoy(empresaId);
     return {
       ayuda: {
-        activa: !!process.env.GEMINI_API_KEY,
+        activa: !!claveGemini(),
         restantes: Math.max(0, LIMITE_DIA.AYUDA - usados.AYUDA),
         limite: LIMITE_DIA.AYUDA,
       },
       negocio: {
-        activa: !!process.env.ANTHROPIC_API_KEY,
+        activa: !!claveAnthropic(),
         permitido: puedeVerNegocio(request.user),
         restantes: Math.max(0, LIMITE_DIA.NEGOCIO - usados.NEGOCIO),
         limite: LIMITE_DIA.NEGOCIO,
