@@ -7,6 +7,7 @@ import {
   cifrar,
   ErrorMeta,
   graph,
+  GRAPH_VERSION,
   PERMISOS_META,
   REDIRECT_META,
   URL_PLATAFORMA,
@@ -42,6 +43,44 @@ const CANALES = ["MESSENGER", "INSTAGRAM", "WHATSAPP"] as const;
 
 // Regreso de Facebook después de que la tienda autoriza su página e Instagram. No lleva sesión de
 // CENTRALA (viene de Facebook): la empresa sale del "state" firmado al iniciar la conexión.
+// Guarda (o actualiza) el canal de WhatsApp de un negocio y lo suscribe al webhook de CENTRALA.
+async function guardarCanalWhatsapp(
+  empresaId: string,
+  usuarioId: string,
+  d: { phoneNumberId: string; wabaId: string; token: string; numero: { display_phone_number?: string; verified_name?: string } }
+): Promise<{ nombre: string; numero: string | null; canalId: string } | { error: string }> {
+  // Recibir los mensajes de esta cuenta de WhatsApp en el webhook de CENTRALA.
+  await graph(`${d.wabaId}/subscribed_apps`, { metodo: "POST", token: d.token });
+  const existente = await prisma.canalMensajeria.findUnique({
+    where: { tipo_externoId: { tipo: "WHATSAPP", externoId: d.phoneNumberId } },
+  });
+  if (existente && existente.empresaId !== empresaId && existente.activo) {
+    return { error: "Ese número ya está conectado en otra cuenta de CENTRALA" };
+  }
+  const datos = {
+    empresaId,
+    tipo: "WHATSAPP",
+    externoId: d.phoneNumberId,
+    paginaId: d.wabaId,
+    nombre: d.numero.verified_name || "WhatsApp",
+    usuario: d.numero.display_phone_number ?? null,
+    tokenCifrado: cifrar(d.token),
+    activo: true,
+  };
+  const canal = existente
+    ? await prisma.canalMensajeria.update({ where: { id: existente.id }, data: datos })
+    : await prisma.canalMensajeria.create({ data: datos });
+  registrarAuditoria({
+    empresaId,
+    usuarioId,
+    accion: "MENSAJERIA_CONECTAR_WHATSAPP",
+    entidad: "CanalMensajeria",
+    entidadId: canal.id,
+    detalle: d.numero.display_phone_number ?? d.phoneNumberId,
+  });
+  return { nombre: datos.nombre, numero: datos.usuario, canalId: canal.id };
+}
+
 export async function mensajeriaCallbackRoutes(app: FastifyInstance) {
   // Fotos, audios y documentos de la bandeja. Es público (sin sesión) porque Meta descarga de aquí
   // lo que se envía; el enlace lleva un identificador imposible de adivinar.
@@ -237,6 +276,60 @@ export async function mensajeriaRoutes(app: FastifyInstance) {
     return { url: url.toString() };
   });
 
+  // Conectar WhatsApp con QR (coexistencia oficial de Meta): el negocio sigue usando su app de
+  // WhatsApp Business en el celular y los mensajes también llegan a CENTRALA. Se activa cuando
+  // está la variable META_WHATSAPP_CONFIG_ID (configuración de "Embedded Signup" de la app de Meta).
+  app.get("/mensajeria/whatsapp/qr-config", async () => {
+    const configId = process.env.META_WHATSAPP_CONFIG_ID?.trim();
+    const appId = process.env.META_APP_ID?.trim();
+    return configId && appId ? { disponible: true, appId, configId, version: GRAPH_VERSION } : { disponible: false };
+  });
+
+  app.post("/mensajeria/whatsapp/qr-conectar", async (request, reply) => {
+    if (!puedeConfigurar(request.user.permisos)) {
+      return reply.code(403).send({ error: "No tienes permiso para conectar canales" });
+    }
+    const body = (request.body ?? {}) as { code?: string; wabaId?: string; phoneNumberId?: string };
+    const code = String(body.code ?? "").trim();
+    const wabaId = String(body.wabaId ?? "").trim();
+    let phoneNumberId = String(body.phoneNumberId ?? "").trim();
+    if (!code || !/^\d+$/.test(wabaId) || (phoneNumberId && !/^\d+$/.test(phoneNumberId))) {
+      return reply.code(400).send({ error: "Faltan datos de la conexión con WhatsApp. Vuelve a intentarlo." });
+    }
+    try {
+      const { appId, appSecret } = configMeta();
+      // El código del registro de Meta se cambia por la clave del negocio (dura mientras siga conectado).
+      const { access_token: token } = await graph<{ access_token: string }>("oauth/access_token", {
+        params: { client_id: appId, client_secret: appSecret, code },
+      });
+      const numeros = await graph<{ data: { id: string; display_phone_number?: string; verified_name?: string }[] }>(
+        `${wabaId}/phone_numbers`,
+        { token, params: { fields: "id,display_phone_number,verified_name" } }
+      );
+      const numero = (numeros.data ?? []).find((n) => n.id === phoneNumberId) ?? numeros.data?.[0];
+      if (!numero) return reply.code(502).send({ error: "Meta no devolvió el número de WhatsApp de la cuenta" });
+      phoneNumberId = numero.id;
+
+      const r = await guardarCanalWhatsapp(request.user.empresaId, request.user.usuarioId, { phoneNumberId, wabaId, token, numero });
+      if ("error" in r) return reply.code(409).send({ error: r.error });
+
+      // Traer contactos y hasta 6 meses de chats del celular (Meta solo lo permite en las primeras 24 horas).
+      let historial = true;
+      for (const tipo of ["smb_app_state_sync", "history"]) {
+        try {
+          await graph(`${phoneNumberId}/smb_app_data`, { metodo: "POST", token, cuerpo: { messaging_product: "whatsapp", sync_type: tipo } });
+        } catch (err) {
+          historial = false;
+          request.log.warn({ err }, `No se pudo pedir ${tipo} a Meta`);
+        }
+      }
+      return { ok: true, nombre: r.nombre, numero: r.numero, historial };
+    } catch (err) {
+      request.log.error(err);
+      return reply.code(502).send({ error: `Meta no completó la conexión: ${err instanceof Error ? err.message : "error"}` });
+    }
+  });
+
   // Conectar un número de WhatsApp a mano (pruebas, mientras Meta aprueba el botón de conexión):
   // id del número, id de la cuenta de WhatsApp Business y la clave de acceso (se guarda cifrada).
   app.post("/mensajeria/whatsapp/conectar", async (request, reply) => {
@@ -255,37 +348,9 @@ export async function mensajeriaRoutes(app: FastifyInstance) {
         token,
         params: { fields: "display_phone_number,verified_name" },
       });
-      // Recibir los mensajes de esta cuenta de WhatsApp en el webhook de CENTRALA.
-      await graph(`${wabaId}/subscribed_apps`, { metodo: "POST", token });
-
-      const existente = await prisma.canalMensajeria.findUnique({
-        where: { tipo_externoId: { tipo: "WHATSAPP", externoId: phoneNumberId } },
-      });
-      if (existente && existente.empresaId !== request.user.empresaId && existente.activo) {
-        return reply.code(409).send({ error: "Ese número ya está conectado en otra cuenta de CENTRALA" });
-      }
-      const datos = {
-        empresaId: request.user.empresaId,
-        tipo: "WHATSAPP",
-        externoId: phoneNumberId,
-        paginaId: wabaId,
-        nombre: numero.verified_name || "WhatsApp",
-        usuario: numero.display_phone_number ?? null,
-        tokenCifrado: cifrar(token),
-        activo: true,
-      };
-      const canal = existente
-        ? await prisma.canalMensajeria.update({ where: { id: existente.id }, data: datos })
-        : await prisma.canalMensajeria.create({ data: datos });
-      registrarAuditoria({
-        empresaId: request.user.empresaId,
-        usuarioId: request.user.usuarioId,
-        accion: "MENSAJERIA_CONECTAR_WHATSAPP",
-        entidad: "CanalMensajeria",
-        entidadId: canal.id,
-        detalle: numero.display_phone_number ?? phoneNumberId,
-      });
-      return { ok: true, nombre: datos.nombre, numero: datos.usuario };
+      const r = await guardarCanalWhatsapp(request.user.empresaId, request.user.usuarioId, { phoneNumberId, wabaId, token, numero });
+      if ("error" in r) return reply.code(409).send({ error: r.error });
+      return { ok: true, nombre: r.nombre, numero: r.numero };
     } catch (err) {
       request.log.error(err);
       return reply.code(502).send({ error: `Meta no aceptó los datos: ${err instanceof Error ? err.message : "error"}` });

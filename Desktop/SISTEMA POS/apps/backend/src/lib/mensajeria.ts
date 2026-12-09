@@ -206,6 +206,16 @@ const TIPO_WHATSAPP: Record<string, string> = {
 async function procesarAvisoWhatsApp(cuerpo: any): Promise<void> {
   for (const entrada of cuerpo.entry ?? []) {
     for (const cambio of entrada.changes ?? []) {
+      // Coexistencia (WhatsApp conectado con QR): mensajes enviados desde el celular, historial,
+      // nombres de contactos y desconexión desde la app.
+      if (["smb_message_echoes", "history", "smb_app_state_sync", "account_update"].includes(cambio.field)) {
+        try {
+          await procesarCoexistencia(String(entrada.id ?? ""), cambio.field, cambio.value ?? {});
+        } catch (err) {
+          console.error(`[mensajeria] Error en aviso ${cambio.field} de WhatsApp:`, err instanceof Error ? err.message : err);
+        }
+        continue;
+      }
       const valor = cambio.value ?? {};
       const numeroId = valor.metadata?.phone_number_id;
       if (!numeroId) continue;
@@ -301,6 +311,113 @@ async function procesarAvisoWhatsApp(cuerpo: any): Promise<void> {
           console.error("[mensajeria] No se pudo procesar un mensaje de WhatsApp:", err instanceof Error ? err.message : err);
         }
       }
+    }
+  }
+}
+
+/** Texto y tipo de un mensaje de WhatsApp tal como lo manda Meta. */
+function contenidoWhatsapp(m: any): { tipo: string; texto: string | null } {
+  const tipo = m.type === "media_placeholder" ? "OTRO" : TIPO_WHATSAPP[m.type] ?? "OTRO";
+  const texto: string | null =
+    m.text?.body ?? m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? m.button?.text ?? m.interactive?.button_reply?.title ?? null;
+  return { tipo, texto };
+}
+
+/** Guarda un mensaje de WhatsApp que no entró por la vía normal (eco del celular o historial). */
+async function guardarMensajeExtra(
+  canal: { id: string; empresaId: string },
+  contactoId: string,
+  m: any,
+  direccion: "ENTRANTE" | "SALIENTE",
+  emitir: boolean
+) {
+  if (!m?.id || !contactoId) return;
+  if (await prisma.mensajeMensajeria.findUnique({ where: { externoId: String(m.id) } })) return;
+  const { tipo, texto } = contenidoWhatsapp(m);
+  const fecha = m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date();
+  const resumen = resumenDe(tipo, texto);
+  let conversacion = await prisma.conversacionMensajeria.findUnique({
+    where: { canalId_contactoExternoId: { canalId: canal.id, contactoExternoId: contactoId } },
+  });
+  if (!conversacion) {
+    conversacion = await prisma.conversacionMensajeria.create({
+      data: {
+        empresaId: canal.empresaId,
+        canalId: canal.id,
+        contactoExternoId: contactoId,
+        contactoUsuario: `+${contactoId}`,
+        ultimoMensajeEn: fecha,
+        ultimoMensajeTexto: resumen,
+        ...(direccion === "ENTRANTE" ? { ultimoEntranteEn: fecha } : {}),
+      },
+    });
+  }
+  const guardado = await prisma.mensajeMensajeria.create({
+    data: { empresaId: canal.empresaId, conversacionId: conversacion.id, direccion, tipo, texto, externoId: String(m.id), creadoEn: fecha },
+  });
+  // Solo se mueve "el último mensaje" si este es más nuevo (el historial llega desordenado).
+  if (conversacion.ultimoMensajeEn < fecha) {
+    await prisma.conversacionMensajeria.update({
+      where: { id: conversacion.id },
+      data: {
+        ultimoMensajeEn: fecha,
+        ultimoMensajeTexto: resumen,
+        ...(direccion === "ENTRANTE" ? { ultimoEntranteEn: fecha } : {}),
+      },
+    });
+  }
+  if (emitir) {
+    emitMensajeNuevo(canal.empresaId, {
+      conversacionId: conversacion.id,
+      mensajeId: guardado.id,
+      tipoCanal: "WHATSAPP",
+      direccion,
+      contacto: conversacion.contactoNombre || conversacion.contactoUsuario,
+      resumen,
+    });
+  }
+}
+
+async function procesarCoexistencia(wabaId: string, campo: string, valor: any): Promise<void> {
+  if (campo === "account_update") {
+    // El negocio desconectó CENTRALA desde su app de WhatsApp Business.
+    if (valor.event === "PARTNER_REMOVED" && wabaId) {
+      await prisma.canalMensajeria.updateMany({ where: { tipo: "WHATSAPP", paginaId: wabaId }, data: { activo: false } });
+    }
+    return;
+  }
+  const numeroId = valor.metadata?.phone_number_id;
+  const canal = numeroId
+    ? await prisma.canalMensajeria.findUnique({ where: { tipo_externoId: { tipo: "WHATSAPP", externoId: String(numeroId) } } })
+    : await prisma.canalMensajeria.findFirst({ where: { tipo: "WHATSAPP", paginaId: wabaId, activo: true } });
+  if (!canal || !canal.activo) return;
+
+  if (campo === "smb_message_echoes") {
+    // Lo que el negocio escribió desde su celular también queda en CENTRALA.
+    for (const m of valor.message_echoes ?? []) {
+      if (m.to) await guardarMensajeExtra(canal, String(m.to), m, "SALIENTE", true);
+    }
+  } else if (campo === "history") {
+    for (const bloque of valor.history ?? []) {
+      for (const hilo of bloque.threads ?? []) {
+        const contactoId = String(hilo.context?.wa_id ?? hilo.id ?? "");
+        if (!contactoId) continue;
+        for (const m of hilo.messages ?? []) {
+          await guardarMensajeExtra(canal, contactoId, m, String(m.from) === contactoId ? "ENTRANTE" : "SALIENTE", false);
+        }
+      }
+    }
+  } else if (campo === "smb_app_state_sync") {
+    // Nombres de los contactos guardados en el celular del negocio.
+    for (const c of valor.state_sync ?? []) {
+      if (c.type !== "contact" || c.action === "remove") continue;
+      const tel = String(c.contact?.phone_number ?? "").replace(/\D/g, "");
+      const nombre = c.contact?.full_name || c.contact?.first_name;
+      if (!tel || !nombre) continue;
+      await prisma.conversacionMensajeria.updateMany({
+        where: { canalId: canal.id, contactoExternoId: tel },
+        data: { contactoNombre: String(nombre).slice(0, 120) },
+      });
     }
   }
 }

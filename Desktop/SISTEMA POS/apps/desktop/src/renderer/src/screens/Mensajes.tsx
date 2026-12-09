@@ -10,6 +10,7 @@ import { ConfigMensajes } from "../components/mensajes/ConfigMensajes";
 import { EnviarProducto } from "../components/mensajes/EnviarProducto";
 import { ComprasChat } from "../components/mensajes/ComprasChat";
 import { confirmar } from "../lib/dialogo";
+import { conectarWhatsappConQr } from "../lib/whatsapp-qr";
 
 type TipoCanal = "MESSENGER" | "INSTAGRAM" | "WHATSAPP";
 
@@ -113,6 +114,10 @@ export default function Mensajes() {
   const [waCuentaId, setWaCuentaId] = useState("");
   const [waToken, setWaToken] = useState("");
   const [conectandoWa, setConectandoWa] = useState(false);
+  const [qrConfig, setQrConfig] = useState<{ disponible: boolean; appId?: string; configId?: string; version?: string } | null>(null);
+  useEffect(() => {
+    api.get("/mensajeria/whatsapp/qr-config").then((r) => setQrConfig(r.data)).catch(() => setQrConfig(null));
+  }, []);
   const finRef = useRef<HTMLDivElement>(null);
 
   // Resultado de conectar con Facebook (vuelve con ?conectados= o ?error=).
@@ -279,6 +284,26 @@ export default function Mensajes() {
     }
   }
 
+  async function conectarWhatsappQr() {
+    if (!qrConfig?.disponible) return;
+    setConectandoWa(true);
+    setError(null);
+    try {
+      const datos = await conectarWhatsappConQr({ appId: qrConfig.appId!, configId: qrConfig.configId!, version: qrConfig.version! });
+      const { data } = await api.post<{ nombre: string; numero: string | null; historial: boolean }>("/mensajeria/whatsapp/qr-conectar", datos);
+      setAviso(
+        `✓ WhatsApp conectado: ${data.nombre}${data.numero ? ` (${data.numero})` : ""}. Sigue usando tu app en el celular normalmente.` +
+          (data.historial ? " Tus chats de los últimos meses van llegando en unos minutos; deja la app de WhatsApp Business abierta mientras tanto." : "")
+      );
+      cargarCanales();
+      cargarConversaciones();
+    } catch (err) {
+      setError(mensajeError(err, "No se pudo conectar WhatsApp"));
+    } finally {
+      setConectandoWa(false);
+    }
+  }
+
   async function desconectar(canal: Canal) {
     if (!(await confirmar(`¿Desconectar ${canal.usuario || canal.nombre}? Dejarán de llegar sus mensajes a CENTRALA.`))) return;
     try {
@@ -316,8 +341,15 @@ export default function Mensajes() {
         <div className="msj-canales">
           {sinCanales ? (
             <p className="msj-canales-vacio">
-              Todavía no hay canales conectados. Conecta la página de Facebook de tu tienda y su cuenta de Instagram para
-              recibir y responder los mensajes aquí.
+              Todavía no hay canales conectados. Conecta la página de Facebook de tu tienda, su cuenta de Instagram y tu
+              WhatsApp Business para recibir y responder los mensajes aquí.
+              {qrConfig?.disponible && (
+                <>
+                  {" "}
+                  Para WhatsApp solo escaneas un código QR con la app de WhatsApp Business de tu celular, y la sigues usando
+                  como siempre.
+                </>
+              )}
             </p>
           ) : (
             <ul>
@@ -374,9 +406,20 @@ export default function Mensajes() {
                   {importando ? "Iniciando..." : "Traer todo el historial"}
                 </button>
               )}
-              <button type="button" className="secondary" onClick={() => setFormWhatsapp((v) => !v)}>
-                Conectar WhatsApp
-              </button>
+              {qrConfig?.disponible ? (
+                <>
+                  <button type="button" onClick={() => void conectarWhatsappQr()} disabled={conectandoWa}>
+                    {conectandoWa ? "Conectando WhatsApp..." : "Conectar WhatsApp con QR"}
+                  </button>
+                  <button type="button" className="msj-btn-link" onClick={() => setFormWhatsapp((v) => !v)}>
+                    Conectar con datos de Meta (avanzado)
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="secondary" onClick={() => setFormWhatsapp((v) => !v)}>
+                  Conectar WhatsApp
+                </button>
+              )}
             </div>
           ) : (
             sinCanales && <p className="msj-canales-vacio">Pídele al administrador que conecte los canales.</p>
