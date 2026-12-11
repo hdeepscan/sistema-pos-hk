@@ -1,4 +1,5 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
+import { recompensarReferido, registrarReferido } from "../lib/referidos.js";
 import { prisma } from "../lib/prisma.js";
 import { enviarEmailBienvenida } from "../services/emailService.js";
 import crypto from "crypto";
@@ -110,6 +111,7 @@ async function aplicarPagoAprobado(pago: { empresaId: string | null; datosRegist
           estado: "activa",
         },
       });
+      await recompensarReferido(pago.empresaId, pago.tipoPlan);
       return;
     }
 
@@ -197,6 +199,9 @@ async function crearEmpresaDesdeRegistro(referenciaPago: string, datosRegistro: 
     where: { referenciaPago },
     data: { empresaId: empresa.id },
   });
+  // Si llegó invitado por otro negocio, queda anotado y (al ser un pago) los dos ganan sus días.
+  await registrarReferido(empresa.id, datosRegistro.ref);
+  await recompensarReferido(empresa.id, tipoPlan);
 
   try {
     await enviarEmailBienvenida(adminEmail, empresaNombre, adminNombre);

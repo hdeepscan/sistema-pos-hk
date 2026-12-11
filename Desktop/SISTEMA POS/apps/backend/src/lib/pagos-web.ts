@@ -1,4 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
+import { recompensarReferido } from "./referidos.js";
 import { prisma } from "./prisma.js";
 import { hashPassword } from "./password.js";
 import { validarCorreoNuevo } from "./correos.js";
@@ -116,6 +117,7 @@ export async function procesarPagoExterno(t: any): Promise<ResultadoPagoWeb> {
         data: { planSuscripcion: plan.tipoPlan, plan: plan.tipoPlan, tipo_licencia: plan.tipoPlan, fechaVencimiento: hasta, estado: "activa" },
       });
       await prisma.pago.update({ where: { id: pagoId }, data: { empresaId: existente.empresaId } });
+      await recompensarReferido(existente.empresaId, plan.tipoPlan);
       facturarCobroEnSegundoPlano(pagoId);
       await avisarDueno({
         tipo: "PAGO_WEB",

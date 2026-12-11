@@ -1963,3 +1963,29 @@ model UsoAsistente {
   @@index([fecha])
   @@map("uso_asistente")
 }
+
+// ===== PROGRAMA DE REFERIDOS =====
+// Código para invitar a otros negocios (uno por negocio, se crea la primera vez que se pide).
+model CodigoReferido {
+  empresaId String   @id
+  codigo    String   @unique
+  creadoEn  DateTime @default(now())
+
+  @@map("codigos_referido")
+}
+
+// Un negocio que llegó invitado por otro. Al pagar su primer plan, los dos reciben días gratis.
+model Referido {
+  id                 String    @id @default(uuid())
+  referenteEmpresaId String
+  referidoEmpresaId  String    @unique
+  codigo             String
+  estado             String    @default("REGISTRADO") // REGISTRADO | PAGO
+  diasReferente      Int?
+  diasReferido       Int?
+  recompensadoEn     DateTime?
+  creadoEn           DateTime  @default(now())
+
+  @@index([referenteEmpresaId])
+  @@map("referidos")
+}

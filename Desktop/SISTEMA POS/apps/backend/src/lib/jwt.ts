@@ -9,7 +9,7 @@ import { enSoloLectura } from "./cobranza.js";
 // Con la suscripción vencida el negocio queda en "solo consulta": puede entrar y ver su
 // información, pero no vender ni modificar nada, salvo lo necesario para renovar.
 const METODOS_LECTURA = new Set(["GET", "HEAD", "OPTIONS"]);
-const RUTAS_PERMITIDAS_VENCIDA = ["/auth/", "/pagos/", "/checkout/", "/usuarios/perfil", "/soporte/", "/push/", "/asistente/"];
+const RUTAS_PERMITIDAS_VENCIDA = ["/auth/", "/pagos/", "/checkout/", "/usuarios/perfil", "/soporte/", "/push/", "/asistente/", "/referidos/"];
 
 export interface JwtPayload {
   usuarioId: string;

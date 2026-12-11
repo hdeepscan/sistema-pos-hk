@@ -150,6 +150,129 @@ function TarjetaPruebaGratis({ ok, setError }: { ok: (t: string) => void; setErr
   );
 }
 
+
+interface ReferidosPanel {
+  activo: boolean;
+  diasReferente: number;
+  diasReferido: number;
+  resumen: {
+    total: number;
+    pagaron: number;
+    ranking: { negocio: string; invitados: number; pagaron: number }[];
+    recientes: { id: string; referente: string; referido: string; fecha: string; estado: string }[];
+  };
+}
+
+function TarjetaReferidos({ ok, setError }: { ok: (t: string) => void; setError: (t: string | null) => void }) {
+  const [datos, setDatos] = useState<ReferidosPanel | null>(null);
+  const [diasRef, setDiasRef] = useState("30");
+  const [diasNuevo, setDiasNuevo] = useState("15");
+  const [guardando, setGuardando] = useState(false);
+  const cargar = useCallback(async () => {
+    try {
+      const { data } = await api.get<ReferidosPanel>("/admin/referidos");
+      setDatos(data);
+      setDiasRef(String(data.diasReferente));
+      setDiasNuevo(String(data.diasReferido));
+    } catch (err) {
+      setError(mensajeError(err, "No se pudo cargar el programa de referidos"));
+    }
+  }, [setError]);
+  useEffect(() => {
+    cargar();
+  }, [cargar]);
+
+  async function guardar(activo: boolean) {
+    setGuardando(true);
+    try {
+      await api.put("/admin/referidos", { activo, diasReferente: Number(diasRef) || 30, diasReferido: Number(diasNuevo) || 0 });
+      ok(activo ? "Programa de referidos guardado" : "Programa de referidos apagado");
+      cargar();
+    } catch (err) {
+      setError(mensajeError(err, "No se pudo guardar"));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  if (!datos) return <div className="card"><h3 style={{ marginTop: 0 }}>Invita y gana</h3><p className="ap-nota">Cargando…</p></div>;
+  const r = datos.resumen;
+  const etiqueta = { display: "flex", flexDirection: "column" as const, gap: 4, fontSize: 13, fontWeight: 600, color: "#334155" };
+  return (
+    <div className="card">
+      <div className="ap-fila-titulo">
+        <h3 style={{ margin: 0 }}>🤝 Invita y gana (referidos)</h3>
+        <span style={{ padding: "4px 12px", borderRadius: 999, fontWeight: 700, fontSize: 13, background: datos.activo ? "#dcfce7" : "#f1f5f9", color: datos.activo ? "#15803d" : "#475569" }}>
+          {datos.activo ? "Activo" : "Apagado"}
+        </span>
+      </div>
+      <p className="ap-nota">
+        Cada negocio tiene su enlace en el menú <strong>Invita y gana</strong>. Cuando un negocio invitado paga su primer plan, CENTRALA le suma los días a los dos automáticamente. Las pruebas gratis no cuentan: solo el pago.
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end", marginBottom: 14 }}>
+        <label style={etiqueta}>
+          Días para quien invita
+          <input className="ap-num" inputMode="numeric" value={diasRef} onChange={(e) => setDiasRef(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+        </label>
+        <label style={etiqueta}>
+          Días para el invitado
+          <input className="ap-num" inputMode="numeric" value={diasNuevo} onChange={(e) => setDiasNuevo(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+        </label>
+        {datos.activo ? (
+          <>
+            <button disabled={guardando} onClick={() => guardar(true)}>Guardar días</button>
+            <button className="secondary" disabled={guardando} onClick={() => guardar(false)}>Apagar referidos</button>
+          </>
+        ) : (
+          <button disabled={guardando} onClick={() => guardar(true)}>Activar referidos</button>
+        )}
+      </div>
+      <div className="fc-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", marginBottom: 14 }}>
+        <div className="fc-dato"><div className="fc-dato-titulo">Negocios invitados</div><div className="fc-dato-valor">{r.total}</div></div>
+        <div className="fc-dato"><div className="fc-dato-titulo">Ya pagaron</div><div className="fc-dato-valor">{r.pagaron}</div></div>
+        <div className="fc-dato"><div className="fc-dato-titulo">Conversión</div><div className="fc-dato-valor">{r.total ? `${Math.round((r.pagaron / r.total) * 100)}%` : "—"}</div></div>
+      </div>
+      {r.ranking.length > 0 && (
+        <>
+          <div style={{ fontWeight: 700, margin: "4px 0 8px" }}>Los que más traen</div>
+          <div className="ap-tabla-scroll" style={{ marginBottom: 14 }}>
+            <table className="ap-tabla">
+              <thead><tr><th>Negocio</th><th>Invitó</th><th>Pagaron</th></tr></thead>
+              <tbody>
+                {r.ranking.map((x) => (
+                  <tr key={x.negocio}><td><strong>{x.negocio}</strong></td><td>{x.invitados}</td><td>{x.pagaron}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {r.recientes.length > 0 && (
+        <div className="ap-tabla-scroll">
+          <table className="ap-tabla">
+            <thead><tr><th>Invitó</th><th>Negocio nuevo</th><th>Fecha</th><th>Estado</th></tr></thead>
+            <tbody>
+              {r.recientes.map((x) => (
+                <tr key={x.id}>
+                  <td>{x.referente}</td>
+                  <td><strong>{x.referido}</strong></td>
+                  <td>{fechaCorta(x.fecha)}</td>
+                  <td>
+                    <span style={{ background: x.estado === "PAGO" ? "#dcfce7" : "#fef9c3", color: x.estado === "PAGO" ? "#15803d" : "#854d0e", padding: "2px 10px", borderRadius: 999, fontWeight: 600, fontSize: 12 }}>
+                      {x.estado === "PAGO" ? "Pagó · días entregados" : "Registrado"}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {r.total === 0 && <p className="ap-nota" style={{ marginBottom: 0 }}>Todavía nadie ha invitado a otro negocio. Anúncialo desde <strong>Anuncios</strong> para que tus clientes lo vean.</p>}
+    </div>
+  );
+}
+
 export default function AdminPlanes() {
   const [planes, setPlanes] = useState<Plan[] | null>(null);
   const [cupones, setCupones] = useState<Cupon[] | null>(null);
@@ -223,6 +346,7 @@ export default function AdminPlanes() {
       {aviso && <p className="fc-aviso" style={{ margin: "0 0 12px" }}>{aviso}</p>}
 
       <TarjetaPruebaGratis ok={ok} setError={setError} />
+      <TarjetaReferidos ok={ok} setError={setError} />
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Precios de los planes</h3>

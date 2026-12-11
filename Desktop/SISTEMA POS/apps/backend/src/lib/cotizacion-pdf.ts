@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { QR_MARCA_PNG, urlMarca } from "./marca-centrala.js";
 
 type CotizacionConLineas = any;
 
@@ -231,6 +232,20 @@ export async function generarPDFCotizacion(
           { width: contentWidth, align: "center", lineBreak: false }
         );
       }
+
+      // "Hecho con CENTRALA": discreto, abajo a la derecha de la última hoja.
+      doc.switchToPage(rango.start + rango.count - 1);
+      const lado = 34;
+      const yMarca = doc.page.height - margin - 10 - lado - 6;
+      const xQr = doc.page.width - margin - lado;
+      try {
+        doc.image(QR_MARCA_PNG, xQr, yMarca, { width: lado, height: lado, link: urlMarca("cotizacion") });
+      } catch {
+        // Sin QR igual sale el texto.
+      }
+      doc.font("Helvetica").fontSize(7).fillColor("#94a3b8");
+      doc.text("Hecho con CENTRALA", xQr - 112, yMarca + 9, { width: 106, align: "right", lineBreak: false, link: urlMarca("cotizacion") });
+      doc.text("centrala.com.co", xQr - 112, yMarca + 18, { width: 106, align: "right", lineBreak: false, link: urlMarca("cotizacion") });
 
       doc.end();
     } catch (err) {

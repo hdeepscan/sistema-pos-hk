@@ -59,6 +59,7 @@ import AdminAnuncios from "./screens/admin/AdminAnuncios";
 import AdminContador from "./screens/admin/AdminContador";
 import ResetPassword from "./screens/ResetPassword";
 import PerfilSettings from "./screens/PerfilSettings";
+import Referidos from "./screens/Referidos";
 import PoliticaPrivacidad from "./screens/legal/PoliticaPrivacidad";
 import TerminosCondiciones from "./screens/legal/TerminosCondiciones";
 import PoliticaCookies from "./screens/legal/PoliticaCookies";
@@ -329,6 +330,7 @@ export default function App() {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/admin/analytics" element={<SuperAdminAnalytics />} />
           <Route path="/perfil" element={<PerfilSettings />} />
+          <Route path="/referidos" element={<Referidos />} />
           <Route path="*" element={<Navigate to="/pos" replace />} />
         </Routes>
         </ErrorBoundary>

@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { pieMarcaCorreo } from "../lib/marca-centrala.js";
 
 // Usar Resend API en lugar de SMTP directo (evita bloqueos de firewall en Railway)
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -371,6 +372,7 @@ export async function enviarCorreoVenta(
             <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:11px; line-height:17px; mso-line-height-rule:exactly; color:#8794aa;">
               Correo automático generado por Centrala POS.
             </div>
+            ${pieMarcaCorreo("correo-venta")}
           </td>
         </tr>
 
@@ -476,6 +478,7 @@ export async function enviarCorreoAbono(
     <div class="footer">
       <p>© 2026 ${empresa.nombre}. Todos los derechos reservados.</p>
       <p>Este correo fue enviado automáticamente. Por favor no respondas a este mensaje.</p>
+      ${pieMarcaCorreo("correo-abono")}
     </div>
   </div>
 </body>

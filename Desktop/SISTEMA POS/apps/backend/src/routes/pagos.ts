@@ -3,6 +3,7 @@
  */
 
 import type { FastifyInstance } from "fastify";
+import { quienInvita } from "../lib/referidos.js";
 import {
   obtenerPlanes,
   crearCheckout,
@@ -27,6 +28,9 @@ export async function rutasPagos(fastify: FastifyInstance) {
     if ("codigo" in r) return reply.status(r.codigo).send({ error: r.error });
     return { success: true, email: r.email, dias: r.dias };
   });
+
+  // Programa de referidos: quién invita (para mostrarlo en el registro).
+  fastify.get("/pagos/referido/:codigo", async (request) => quienInvita((request.params as any).codigo));
 
   // Webhook de Wompi (público, firma validada dentro del controlador)
   fastify.post("/pagos/webhook", async (request, reply) => {

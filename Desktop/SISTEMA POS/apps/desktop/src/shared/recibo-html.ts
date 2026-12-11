@@ -1,4 +1,5 @@
 import type { ReciboData } from "./api-types.js";
+import { QR_MARCA_SVG } from "./marca-centrala.js";
 
 // Funcion pura (sin Electron) para poder reutilizarla tanto al imprimir
 // (main process) como en la vista previa en vivo de Configuracion > Plantilla
@@ -146,6 +147,25 @@ export function construirReciboHtml(data: ReciboData): string {
             word-break: break-word;
             color: #000000;
             -webkit-font-smoothing: none;
+          }
+
+          .marca {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin: 3px 0 0;
+          }
+          .marca-qr svg {
+            width: 38px;
+            height: 38px;
+            display: block;
+          }
+          .marca-txt {
+            font-size: 8px;
+            line-height: 1.25;
+            color: #000000;
+            text-align: left;
           }
 
           .footer {
@@ -325,7 +345,10 @@ export function construirReciboHtml(data: ReciboData): string {
         ${p?.qrDataUrl ? `<img class="qr" src="${p.qrDataUrl}" alt="QR" />` : ""}
         ${p?.piePagina ? `<div class="center" style="font-size:9px;margin-top:2px">${escapeHtml(p.piePagina)}</div>` : ""}
         <hr />
-        <div class="footer">Powered by CENTRALA</div>
+        <div class="marca">
+          <div class="marca-qr">${QR_MARCA_SVG}</div>
+          <div class="marca-txt">Hecho con <strong>CENTRALA</strong><br />Sistema POS para tu negocio<br />centrala.com.co</div>
+        </div>
       </body>
     </html>`;
 

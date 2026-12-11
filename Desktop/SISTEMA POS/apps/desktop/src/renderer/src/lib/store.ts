@@ -12,6 +12,7 @@ interface RegistroDatos {
   adminEmail: string;
   celular?: string;
   adminPassword: string;
+  ref?: string;
 }
 
 interface SesionState {

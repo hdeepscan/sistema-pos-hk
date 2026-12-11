@@ -54,6 +54,7 @@ import {
   Users as UsersIcon,
   ScanBarcode,
   Smartphone,
+  Gift,
 } from "lucide-react";
 
 const INTERVALO_CREDITOS_MS = 5 * 60 * 1000;
@@ -540,6 +541,14 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
         <div style={{ marginBottom: 12 }}>
           <ThemeToggle />
         </div>
+
+        {/* Invita y gana (programa de referidos) */}
+        {usuario?.rol === "ADMIN" && !usuario?.esSuperAdmin && (
+          <NavLink to="/referidos" data-module="referidos" className="flex items-center gap-3" style={{ marginBottom: 6 }}>
+            <Gift size={20} className="flex-shrink-0" />
+            <span>Invita y gana</span>
+          </NavLink>
+        )}
 
         {/* Mi Perfil */}
         <NavLink to="/perfil" data-module="perfil" className="flex items-center gap-3" style={{ marginBottom: 12 }}>

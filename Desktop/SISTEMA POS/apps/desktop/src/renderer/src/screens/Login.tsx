@@ -560,6 +560,21 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
   useEffect(() => {
     api.get("/pagos/prueba-gratis").then((r) => setPruebaGratis(r.data)).catch(() => setPruebaGratis(null));
   }, []);
+  // Invitación de otro negocio (programa de referidos): ?ref=CODIGO. Se guarda por si navega.
+  const [refCodigo] = useState(() => {
+    const deUrl = (new URLSearchParams(location.search).get("ref") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
+    try {
+      if (deUrl) localStorage.setItem("centrala.ref", deUrl);
+      return deUrl || localStorage.getItem("centrala.ref") || "";
+    } catch {
+      return deUrl;
+    }
+  });
+  const [invitacion, setInvitacion] = useState<{ negocio: string; diasReferido: number } | null>(null);
+  useEffect(() => {
+    if (!refCodigo) return;
+    api.get(`/pagos/referido/${refCodigo}`).then((r) => setInvitacion(r.data || null)).catch(() => setInvitacion(null));
+  }, [refCodigo]);
   const planPagado = ["MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"].includes(planDeLaWeb);
   const usarPruebaGratis = modo === "registro" && !!pruebaGratis?.activa && !planPagado && !quierePagar;
 
@@ -704,7 +719,12 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
       setCargando(true);
       try {
         const correo = email.trim().toLowerCase();
-        await api.post("/checkout/prueba-gratis", { email: correo, nombre: adminNombre, empresaNombre, password, celular: digitosCelular });
+        await api.post("/checkout/prueba-gratis", { email: correo, nombre: adminNombre, empresaNombre, password, celular: digitosCelular, ref: refCodigo || undefined });
+        try {
+          localStorage.removeItem("centrala.ref");
+        } catch {
+          /* navegador privado */
+        }
         const { data } = await api.post("/auth/login", { email: correo, password });
         await aplicarSesion(data);
         navigate("/");
@@ -723,6 +743,7 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
       adminEmail: email.trim().toLowerCase(),
       adminPassword: password,
       celular: digitosCelular,
+      ref: refCodigo || undefined,
     });
     navigate("/checkout", { state: planPagado ? { plan: planDeLaWeb } : undefined });
   }
@@ -764,6 +785,12 @@ export default function Login({ modoInicial = "login" }: { modoInicial?: "login"
               ) : (
                 <>En el siguiente paso eliges tu plan • Pago seguro con Wompi</>
               )}
+            </div>
+          )}
+
+          {modo === "registro" && invitacion && (
+            <div style={{ background: "#f0fdf4", border: "1px solid #86efac", borderRadius: 8, padding: "10px 14px", marginBottom: 16, textAlign: "center", fontSize: 13, color: "#166534" }}>
+              🤝 Te invitó <strong>{invitacion.negocio}</strong>. Al pagar tu primer plan recibes <strong>{invitacion.diasReferido} días extra</strong> de regalo.
             </div>
           )}
 

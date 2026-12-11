@@ -1,4 +1,5 @@
 import { leerDiasGracia, olvidarDiasGracia } from "../lib/cobranza.js";
+import { configReferidos, guardarConfigReferidos, resumenPanel } from "../lib/referidos.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { MIME_PERMITIDOS, enlaceSeguro, videoExterno } from "../lib/anuncios.js";
 import { prisma } from "../lib/prisma.js";
@@ -285,6 +286,9 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
     const b = (request.body ?? {}) as { activa?: boolean; dias?: number };
     return guardarConfigPruebaGratis(b.activa === true, Number(b.dias));
   });
+
+  app.get("/referidos", guardias, async () => ({ ...(await configReferidos()), resumen: await resumenPanel() }));
+  app.put("/referidos", guardias, async (request) => guardarConfigReferidos((request.body ?? {}) as any));
 
   app.put("/planes/:tipoPlan", guardias, async (request, reply) => {
     const { tipoPlan } = request.params as { tipoPlan: string };

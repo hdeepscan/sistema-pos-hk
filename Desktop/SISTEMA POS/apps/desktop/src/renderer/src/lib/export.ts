@@ -62,6 +62,18 @@ export async function exportarPDF<T>(
     body: filas.map((fila) => columnas.map((c) => valorFila(c, fila))),
     styles: { fontSize: 8 },
     headStyles: { fillColor: [31, 91, 255] },
+    // Pie discreto en cada hoja: "Hecho con CENTRALA · centrala.com.co".
+    didDrawPage: () => {
+      const alto = doc.internal.pageSize.getHeight();
+      const ancho = doc.internal.pageSize.getWidth();
+      doc.setFontSize(7);
+      doc.setTextColor(148, 163, 184);
+      doc.textWithLink("Hecho con CENTRALA · centrala.com.co", ancho - 14, alto - 6, {
+        url: "https://centrala.com.co/?utm_source=pdf",
+        align: "right",
+      } as any);
+      doc.setTextColor(0, 0, 0);
+    },
   });
   const arrayBuffer = doc.output("arraybuffer");
   await electronAPI.guardarArchivo({

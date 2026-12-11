@@ -1,4 +1,5 @@
 import { prisma } from "./prisma.js";
+import { registrarReferido } from "./referidos.js";
 import { leerAjuste, guardarAjuste, avisarDueno } from "./plataforma.js";
 import { validarCorreoNuevo } from "./correos.js";
 import { hashPassword } from "./password.js";
@@ -37,7 +38,7 @@ function demasiadosIntentos(ip: string) {
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export async function crearPruebaGratis(
-  datos: { email?: unknown; nombre?: unknown; empresaNombre?: unknown; password?: unknown; celular?: unknown },
+  datos: { email?: unknown; nombre?: unknown; empresaNombre?: unknown; password?: unknown; celular?: unknown; ref?: unknown },
   ip: string
 ): Promise<{ ok: true; email: string; dias: number } | { ok: false; codigo: number; error: string }> {
   const cfg = await configPruebaGratis();
@@ -91,6 +92,8 @@ export async function crearPruebaGratis(
     await tx.sucursal.create({ data: { empresaId: e.id, nombre: "Sucursal Principal", tipo: "FISICA", activo: true } });
     return e;
   });
+
+  await registrarReferido(empresa.id, datos.ref);
 
   const fechaFin = hasta.toLocaleDateString("es-CO", { day: "numeric", month: "long", timeZone: "America/Bogota" });
   enviarCorreo(

@@ -1,4 +1,5 @@
 import { enviarRecordatorio } from "../lib/recordatorios.js";
+import { recompensarReferido } from "../lib/referidos.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { randomBytes } from "node:crypto";
 import { prisma } from "../lib/prisma.js";
@@ -279,6 +280,7 @@ export async function adminSuscripcionesRoutes(app: FastifyInstance) {
         },
       }),
     ]);
+    await recompensarReferido(id, body.plan);
     await auditar(request, "PAGO_MANUAL", id, { plan: body.plan, monto, metodo, referencia: body.referencia ?? null, nuevaFecha });
     facturarCobroEnSegundoPlano(pagoCreado.id);
     return { ok: true, fechaVencimiento: nuevaFecha };

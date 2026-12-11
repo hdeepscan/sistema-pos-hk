@@ -190,7 +190,7 @@ export async function crearCheckout(
   try {
     const usuario = (request as any).usuario;
     const empresaIdAuth = (request as any).empresaId;
-    const { tipoPlan, usuariosAdicionales: usuariosPedidos = 0, email, nombre, isRegistration, empresaNombre, password, cupon, celular } = request.body as any;
+    const { tipoPlan, usuariosAdicionales: usuariosPedidos = 0, email, nombre, isRegistration, empresaNombre, password, cupon, celular, ref } = request.body as any;
     const usuariosAdicionales = Math.max(0, Math.min(100, Math.floor(Number(usuariosPedidos) || 0)));
     const celularLimpio = typeof celular === "string" ? celular.replace(/[^\d+]/g, "") : "";
 
@@ -295,6 +295,7 @@ export async function crearCheckout(
         adminPasswordHash: await hashPassword(password),
         celular: celularLimpio,
         tipoPlan,
+        ref: typeof ref === "string" ? ref.slice(0, 20) : undefined,
       });
       console.log(`📝 Datos de registro preparados para referencia: ${referenciaPago}`);
     }

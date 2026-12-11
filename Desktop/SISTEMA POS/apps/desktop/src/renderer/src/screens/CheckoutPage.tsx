@@ -169,6 +169,7 @@ export default function CheckoutPage({ onBack, isRegistration = false }: Props) 
         empresaNombre: isRegistration ? registroDatos?.empresaNombre : "",
         password: isRegistration ? registroDatos?.adminPassword : "",
         celular: isRegistration ? registroDatos?.celular : undefined,
+        ref: isRegistration ? registroDatos?.ref : undefined,
         isRegistration,
         empresaId: isRegistration ? undefined : empresa?.id,
         ...(cupon ? { cupon: cupon.codigo } : {}),
