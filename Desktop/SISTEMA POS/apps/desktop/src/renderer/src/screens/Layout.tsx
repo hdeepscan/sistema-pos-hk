@@ -347,9 +347,12 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
 
         {/* Invita y gana (programa de referidos), justo debajo del negocio */}
         {usuario?.rol === "ADMIN" && !usuario?.esSuperAdmin && (
-          <NavLink to="/referidos" data-module="referidos" className="flex items-center gap-3" style={{ margin: "0 0 10px" }}>
-            <Gift size={20} className="flex-shrink-0" />
-            <span>Invita y gana</span>
+          <NavLink to="/referidos" data-module="referidos" className="nav-invita">
+            <span className="nav-invita-icono"><Gift size={18} /></span>
+            <span className="nav-invita-texto">
+              <strong>Invita y gana</strong>
+              <small>Gana 1 mes gratis 🎁</small>
+            </span>
           </NavLink>
         )}
 

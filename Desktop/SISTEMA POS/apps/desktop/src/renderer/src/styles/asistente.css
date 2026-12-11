@@ -461,3 +461,48 @@
     display: none !important;
   }
 }
+
+/* Botón destacado "Invita y gana" en el menú lateral */
+.sidebar a.nav-invita.nav-invita,
+a.nav-invita {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 12px 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  color: #fff !important;
+  text-decoration: none;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f59e0b 0%, #f97316 50%, #ec4899 100%) !important;
+  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.sidebar a.nav-invita.nav-invita:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(236, 72, 153, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+a.nav-invita.active { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; }
+a.nav-invita::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: invita-brillo 4s ease-in-out infinite;
+  pointer-events: none;
+}
+.nav-invita-icono {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.22);
+  animation: invita-regalo 4s ease-in-out infinite;
+}
+.nav-invita-texto { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.nav-invita-texto strong { font-size: 14px; font-weight: 800; }
+.nav-invita-texto small { font-size: 11.5px; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes invita-brillo { 0%, 60% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@keyframes invita-regalo { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-12deg); } 80% { transform: rotate(10deg); } 85% { transform: rotate(-6deg); } 90% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { a.nav-invita::after, .nav-invita-icono { animation: none; } }
