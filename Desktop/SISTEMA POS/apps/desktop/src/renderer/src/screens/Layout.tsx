@@ -345,6 +345,14 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
           {sucursalActiva?.nombre} · {usuario?.nombre}
         </div>
 
+        {/* Invita y gana (programa de referidos), justo debajo del negocio */}
+        {usuario?.rol === "ADMIN" && !usuario?.esSuperAdmin && (
+          <NavLink to="/referidos" data-module="referidos" className="flex items-center gap-3" style={{ margin: "0 0 10px" }}>
+            <Gift size={20} className="flex-shrink-0" />
+            <span>Invita y gana</span>
+          </NavLink>
+        )}
+
         <div className="sidebar-section-label">Operacion</div>
         <NavLink to="/pos" data-module="pos" className="flex items-center gap-3">
           <ShoppingCart size={20} className="flex-shrink-0" />
@@ -541,14 +549,6 @@ export default function Layout({ children, isMobile = false, setIsMobile }: Layo
         <div style={{ marginBottom: 12 }}>
           <ThemeToggle />
         </div>
-
-        {/* Invita y gana (programa de referidos) */}
-        {usuario?.rol === "ADMIN" && !usuario?.esSuperAdmin && (
-          <NavLink to="/referidos" data-module="referidos" className="flex items-center gap-3" style={{ marginBottom: 6 }}>
-            <Gift size={20} className="flex-shrink-0" />
-            <span>Invita y gana</span>
-          </NavLink>
-        )}
 
         {/* Mi Perfil */}
         <NavLink to="/perfil" data-module="perfil" className="flex items-center gap-3" style={{ marginBottom: 12 }}>
