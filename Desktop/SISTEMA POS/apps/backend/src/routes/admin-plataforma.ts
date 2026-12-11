@@ -1,7 +1,7 @@
 import { leerDiasGracia, olvidarDiasGracia } from "../lib/cobranza.js";
 import { configReferidos, guardarConfigReferidos, resumenPanel } from "../lib/referidos.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { MIME_PERMITIDOS, enlaceSeguro, videoExterno } from "../lib/anuncios.js";
+import { MIME_PERMITIDOS, enlaceInterno, enlaceSeguro, videoExterno } from "../lib/anuncios.js";
 import { prisma } from "../lib/prisma.js";
 import { verificarSuperAdmin } from "./admin.js";
 import { CORREO_DUENO } from "../lib/super-admin.js";
@@ -400,8 +400,8 @@ export async function adminPlataformaRoutes(app: FastifyInstance) {
     if (formato === "BANNER" && !mediaTipo) return { error: "El banner necesita una imagen, GIF o video" };
     if (formato === "POPUP" && !mediaTipo && !mensaje) return { error: "La ventana necesita un mensaje, una imagen o un video" };
     const botonTexto = String(b?.botonTexto ?? "").trim().slice(0, 40) || null;
-    const botonUrl = b?.botonUrl ? enlaceSeguro(b.botonUrl) : null;
-    if (b?.botonUrl && !botonUrl) return { error: "El enlace del botón no es válido (debe empezar por https://)" };
+    const botonUrl = b?.botonUrl ? enlaceInterno(b.botonUrl) ?? enlaceSeguro(b.botonUrl) : null;
+    if (b?.botonUrl && !botonUrl) return { error: "El enlace del botón no es válido (debe empezar por https:// o ser una pantalla como /referidos)" };
     const tipo = ["INFO", "NOVEDAD", "MANTENIMIENTO", "PROMO", "SORTEO"].includes(b?.tipo) ? b.tipo : "INFO";
     const frecuencia = ["UNA_VEZ", "DIARIA", "SIEMPRE"].includes(b?.frecuencia) ? b.frecuencia : "UNA_VEZ";
     const dirigidoA = ["TODOS", "PRUEBA", "PAGANDO", "VENCIDOS", "ELEGIDOS"].includes(b?.dirigidoA) ? b.dirigidoA : "TODOS";

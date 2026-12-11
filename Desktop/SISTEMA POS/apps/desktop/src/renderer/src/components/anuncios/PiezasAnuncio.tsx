@@ -5,6 +5,12 @@ import { useSesionStore } from "../../lib/store";
 // Piezas para dibujar los anuncios de CENTRALA (avisos, banners y ventanas emergentes).
 // Las usan los clientes y también la vista previa del panel del dueño.
 
+// Enlace a una pantalla de CENTRALA (ej. "/referidos"): se abre dentro de la app, en la misma pestaña.
+export const esEnlaceInterno = (url: string | null | undefined) => !!url && url.startsWith("/");
+function propsEnlace(url: string) {
+  return esEnlaceInterno(url) ? { href: `#${url}` } : { href: url, target: "_blank", rel: "noopener noreferrer" };
+}
+
 export interface AnuncioVista {
   id: string;
   titulo: string;
@@ -92,8 +98,8 @@ export function MedioAnuncio({ a, enBanner = false, autoplay = false }: { a: Anu
 export function BotonAnuncio({ a, onClic }: { a: AnuncioVista; onClic?: () => void }) {
   if (!a.botonUrl) return null;
   return (
-    <a className="anu-boton" href={a.botonUrl} target="_blank" rel="noopener noreferrer" onClick={onClic}>
-      {a.botonTexto || "Ver más"} <ExternalLink size={15} />
+    <a className="anu-boton" {...propsEnlace(a.botonUrl)} onClick={onClic}>
+      {a.botonTexto || "Ver más"} {!esEnlaceInterno(a.botonUrl) && <ExternalLink size={15} />}
     </a>
   );
 }
@@ -145,7 +151,7 @@ export function BannerAnuncio({ a, onCerrar, onClic }: { a: AnuncioVista; onCerr
   return (
     <div className={`anu-banner ${a.titulo || a.mensaje ? "con-texto" : ""} ${esVideoExterno ? "externo" : ""}`}>
       {a.botonUrl && !esVideoExterno ? (
-        <a href={a.botonUrl} target="_blank" rel="noopener noreferrer" onClick={onClic} className="anu-banner-enlace">
+        <a {...propsEnlace(a.botonUrl)} onClick={onClic} className="anu-banner-enlace">
           {cuerpo}
         </a>
       ) : (
@@ -185,7 +191,13 @@ export function PopupAnuncio({ a, onCerrar, onClic }: { a: AnuncioVista; onCerra
           </p>
         )}
         <div className="anu-popup-acciones">
-          <BotonAnuncio a={a} onClic={onClic} />
+          <BotonAnuncio
+            a={a}
+            onClic={() => {
+              onClic?.();
+              if (esEnlaceInterno(a.botonUrl)) onCerrar?.();
+            }}
+          />
           <button type="button" className="anu-popup-cerrar" onClick={onCerrar}>
             {a.botonUrl ? "Ahora no" : "Entendido"}
           </button>

@@ -10,6 +10,18 @@ export const MIME_PERMITIDOS: Record<string, { tipo: "IMAGEN" | "VIDEO"; maxMB: 
 };
 
 /** Solo enlaces http(s) (nada de javascript: ni data:). Devuelve null si no sirve. */
+/**
+ * Pantalla de CENTRALA para el botón de un anuncio: "/referidos", "#/referidos" o el enlace completo
+ * de la app (https://centrala.up.railway.app/#/referidos) quedan como "/referidos".
+ */
+export function enlaceInterno(valor: unknown): string | null {
+  let t = String(valor ?? "").trim();
+  const m = t.match(/^https?:\/\/centrala\.up\.railway\.app\/?#(\/.*)$/i);
+  if (m) t = m[1];
+  if (t.startsWith("#/")) t = t.slice(1);
+  return /^\/[a-z0-9][a-z0-9\-/]{0,60}(\?[\w=&-]{0,100})?$/i.test(t) ? t : null;
+}
+
 export function enlaceSeguro(valor: unknown): string | null {
   const texto = String(valor ?? "").trim();
   if (!texto) return null;

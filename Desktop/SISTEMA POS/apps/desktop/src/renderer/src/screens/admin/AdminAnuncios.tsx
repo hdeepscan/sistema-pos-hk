@@ -391,7 +391,7 @@ export default function AdminAnuncios() {
                 </label>
                 <label>
                   Enlace
-                  <input className="form-input" value={form.botonUrl} placeholder="https://wa.me/57300… o https://…" onChange={(e) => setForm({ ...form, botonUrl: e.target.value })} />
+                  <input className="form-input" value={form.botonUrl} placeholder="https://… o una pantalla: /referidos" onChange={(e) => setForm({ ...form, botonUrl: e.target.value })} />
                 </label>
               </div>
             </div>
