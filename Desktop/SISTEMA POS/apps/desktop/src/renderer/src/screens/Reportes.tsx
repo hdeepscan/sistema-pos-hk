@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useSesionStore } from "../lib/store";
+import ReporteClientes from "./ReporteClientes";
 import {
   LineChart as RechartsLine,
   Line,
@@ -216,6 +217,21 @@ export default function Reportes() {
   const [hasta, setHasta] = useState(haceDias(0));
   const [sucursalId, setSucursalId] = useState("");
   const [canal, setCanal] = useState("");
+  const [vista, setVista] = useState<"ventas" | "clientes">(() => {
+    try {
+      return localStorage.getItem("reportes.vista") === "clientes" ? "clientes" : "ventas";
+    } catch {
+      return "ventas";
+    }
+  });
+  const cambiarVista = (v: "ventas" | "clientes") => {
+    setVista(v);
+    try {
+      localStorage.setItem("reportes.vista", v);
+    } catch {
+      /* navegador privado */
+    }
+  };
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -295,6 +311,30 @@ export default function Reportes() {
             <h1 style={{ margin: 0, fontSize: 32, fontWeight: 800, color: "#0f172a" }}>Dashboard de Ventas</h1>
             <p style={{ margin: "4px 0 0", fontSize: 14, color: "#64748b" }}>Business Intelligence en tiempo real</p>
           </div>
+        </div>
+        <div style={{ display: "inline-flex", gap: 4, background: "#E2E8F0", padding: 4, borderRadius: 12, marginBottom: 16 }}>
+          {([["ventas", "Ventas", TrendingUp], ["clientes", "Clientes", Users]] as const).map(([v, txt, Icono]) => (
+            <button
+              key={v}
+              onClick={() => cambiarVista(v)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 18px",
+                borderRadius: 9,
+                border: "none",
+                fontWeight: 700,
+                fontSize: 14,
+                cursor: "pointer",
+                background: vista === v ? "#fff" : "transparent",
+                color: vista === v ? "#0f172a" : "#475569",
+                boxShadow: vista === v ? "0 2px 6px rgba(15,23,42,0.12)" : "none",
+              }}
+            >
+              <Icono size={16} /> {txt}
+            </button>
+          ))}
         </div>
 
         {/* FILTROS */}
@@ -405,6 +445,10 @@ export default function Reportes() {
         )}
       </div>
 
+      {vista === "clientes" ? (
+        <ReporteClientes desde={desde} hasta={hasta} sucursalId={sucursalId} canal={canal} />
+      ) : (
+      <>
       {/* KPIs - GRID SUPERIOR */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 20, marginBottom: 32 }}>
         <KPICard
@@ -791,6 +835,8 @@ export default function Reportes() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }
